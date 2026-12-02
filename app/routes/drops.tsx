@@ -15,16 +15,14 @@ import {
   buildAltsByDiscordId,
   resolveDisplayName,
 } from '~/utils/account-matching';
+import { pageMeta } from '~/utils/seo';
 
-export const meta: MetaFunction = () => {
-  return [
-    { title: 'Sanguine Drop Log' },
-    {
-      name: 'description',
-      content: 'The most recent drops received by Sanguine members',
-    },
-  ];
-};
+export const meta: MetaFunction = ({ location }) =>
+  pageMeta({
+    title: 'Drop Log',
+    description: 'The most recent drops received by Sanguine members',
+    pathname: location.pathname,
+  });
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);

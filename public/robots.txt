@@ -4,6 +4,11 @@ Disallow: /users/
 Disallow: /drops
 Disallow: /bingo
 Disallow: /events/
+Disallow: /admin
+Disallow: /login
+Disallow: /auth/
+
+Sitemap: https://sanguine-osrs.com/sitemap.xml
 
 User-agent: GPTBot
 Disallow: /

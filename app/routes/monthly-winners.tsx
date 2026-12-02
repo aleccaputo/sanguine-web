@@ -27,19 +27,19 @@ import { SectionHeading } from '~/components/SectionHeading';
 import { EmptyState } from '~/components/EmptyState';
 import { proseLinkClass, zebraRowClass } from '~/utils/styles';
 import { LocalDate } from '~/components/LocalDate';
+import { pageMeta } from '~/utils/seo';
 
 type WinnerWithName = MonthlyWinner & {
   displayName: string;
   mainAccount: string | null;
 };
 
-export const meta: MetaFunction = () => [
-  { title: 'Monthly Winners | Sanguine' },
-  {
-    name: 'description',
-    content: 'Monthly Boss, Raid, and Skill of the Week winners',
-  },
-];
+export const meta: MetaFunction = ({ location }) =>
+  pageMeta({
+    title: 'Monthly Winners',
+    description: 'Monthly Boss, Raid, and Skill of the Week winners',
+    pathname: location.pathname,
+  });
 
 export async function loader() {
   const [winners, users, allAlts, nextEventEndsByType] = await Promise.all([

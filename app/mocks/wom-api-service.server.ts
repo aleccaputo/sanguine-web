@@ -12,6 +12,8 @@ import type {
   MembershipWithPlayer,
 } from '~/services/wom-api-service.server';
 
+export const WOM_GROUP_URL = 'https://wiseoldman.net/groups/18435';
+
 export const getCompetitions = async (): Promise<
   CompetitionResponse[] | undefined
 > => MOCK_COMPETITIONS as unknown as CompetitionResponse[];

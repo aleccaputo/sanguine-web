@@ -14,13 +14,14 @@ import { Pagination } from '~/components/Pagination';
 import { EmptyState } from '~/components/EmptyState';
 import { zebraRowClass } from '~/utils/styles';
 import { LocalDate } from '~/components/LocalDate';
+import { pageMeta } from '~/utils/seo';
 
-export const meta: MetaFunction = () => {
-  return [
-    { title: 'Events' },
-    { name: 'description', content: 'Recent Events for Sanguine' },
-  ];
-};
+export const meta: MetaFunction = ({ location }) =>
+  pageMeta({
+    title: 'Events',
+    description: 'Recent Events for Sanguine',
+    pathname: location.pathname,
+  });
 
 const rowGridClass =
   'grid grid-cols-[28px_1fr_88px] items-center gap-2 px-2 sm:grid-cols-[28px_1fr_88px_11rem] md:grid-cols-[32px_1fr_88px_12rem_64px] md:gap-3 md:px-3';

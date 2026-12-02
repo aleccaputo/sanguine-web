@@ -13,7 +13,9 @@ import { getUsersWithNicknames } from '~/services/sanguine-service.server';
 import {
   getCompetitionByIdOrNull,
   getCompetitions,
+  WOM_GROUP_URL,
 } from '~/services/wom-api-service.server';
+import { TEMPLE_GROUP_URL } from '~/services/temple-api-service.server';
 import { SPECIAL_COMPETITION_IDS } from '~/utils/events-config';
 import { withTimeout } from '~/utils/with-timeout';
 import { fetchOSRSItem } from '~/services/osrs-wiki-prices-service.server';
@@ -37,17 +39,18 @@ import {
 } from '~/utils/monthly-winners-display';
 import { proseLinkClass, zebraRowClass } from '~/utils/styles';
 import { LocalDate } from '~/components/LocalDate';
+import { clanStructuredData, pageMeta } from '~/utils/seo';
 
-export const meta: MetaFunction = () => {
-  return [
-    { title: 'Sanguine - OSRS Clan' },
-    {
-      name: 'description',
-      content:
-        'Sanguine, an OSRS PvM and social clan. ToB, CoX, and ToA in the cc Sanguine PvM on world 479.',
-    },
-  ];
-};
+const DESCRIPTION =
+  'Sanguine, an OSRS PvM and social clan. ToB, CoX, ToA, and TFA in the cc Sanguine PvM on world 479.';
+
+export const meta: MetaFunction<typeof loader> = ({ data, location }) => [
+  ...pageMeta({ description: DESCRIPTION, pathname: location.pathname }),
+  ...clanStructuredData({
+    description: DESCRIPTION,
+    trackerUrls: data ? [data.womGroupUrl, data.templeGroupUrl] : [],
+  }),
+];
 
 // Prose speaks like a player: "95.5b gp", not eleven digits. Tables keep
 // full numbers.
@@ -175,6 +178,8 @@ export async function loader() {
       stats: statsPromise,
       activity: activityPromise,
       competitions: competitionsPromise,
+      womGroupUrl: WOM_GROUP_URL,
+      templeGroupUrl: TEMPLE_GROUP_URL,
     },
     { headers: { 'Cache-Control': 'max-age=300' } },
   );
@@ -311,7 +316,8 @@ const sectionLink =
   'text-sm text-sanguine-bright transition-colors hover:text-white';
 
 export default function Index() {
-  const { stats, activity, competitions } = useLoaderData<typeof loader>();
+  const { stats, activity, competitions, womGroupUrl, templeGroupUrl } =
+    useLoaderData<typeof loader>();
 
   return (
     <Container size="3" mt="3" pb="6">
@@ -538,7 +544,7 @@ export default function Index() {
           title="Join us"
           summary={
             <Text size="2" className="text-gray-500">
-              110+ combat · 10 raid kc
+              110+ combat · 50 raid kc
             </Text>
           }
         />
@@ -551,11 +557,29 @@ export default function Index() {
             <span className="text-white">#welcome</span> to open your
             application channel. We ask for{' '}
             <span className="text-white">110+ combat</span> and{' '}
-            <span className="text-white">10 kc</span> in either ToB, CoX, or ToA
-            Expert; everything else is on the{' '}
+            <span className="text-white">50 raid kc</span> in total; everything
+            else is on the{' '}
             <Link to="/about" className={proseLinkClass}>
               about page
             </Link>
+            . Our stats are tracked on{' '}
+            <a
+              href={womGroupUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={proseLinkClass}
+            >
+              Wise Old Man
+            </a>{' '}
+            and{' '}
+            <a
+              href={templeGroupUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={proseLinkClass}
+            >
+              TempleOSRS
+            </a>
             .
           </Text>
           <Box className="shrink-0">

@@ -40,6 +40,7 @@ import { ChipGroup } from '~/components/ChipGroup';
 import { CoinsIcon } from '~/components/CoinsIcon';
 import { EmptyState } from '~/components/EmptyState';
 import { proseLinkClass, zebraRowClass } from '~/utils/styles';
+import { pageMeta } from '~/utils/seo';
 
 // Server-side cache for the expensive loader queries (5 minutes)
 const CACHE_DURATION = 5 * 60 * 1000;
@@ -69,13 +70,12 @@ const VIEWS = [
 
 type ViewKey = (typeof VIEWS)[number]['key'];
 
-export const meta: MetaFunction = () => [
-  { title: 'Drop Stats | Sanguine' },
-  {
-    name: 'description',
-    content: 'Clan-wide drop statistics, leaderboards, and boss breakdowns',
-  },
-];
+export const meta: MetaFunction = ({ location }) =>
+  pageMeta({
+    title: 'Drop Stats',
+    description: 'Clan-wide drop statistics, leaderboards, and boss breakdowns',
+    pathname: location.pathname,
+  });
 
 export async function loader() {
   const now = Date.now();

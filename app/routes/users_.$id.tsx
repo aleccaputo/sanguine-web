@@ -75,17 +75,17 @@ import { getSlayerRecordForDiscordId } from '~/services/slayer-service.server';
 import { getBountyRecordForDiscordId } from '~/services/bounty-service.server';
 import { ordinal } from '~/utils/bounty';
 import { LocalDate } from '~/components/LocalDate';
+import { pageMeta } from '~/utils/seo';
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => {
-  const title = data?.user?.nickname
-    ? `Members | ${data.user.nickname}`
-    : 'Members | Sanguine Member';
-
-  const description = data?.user?.nickname
-    ? `${data.user.nickname}'s Sanguine record: drops, personal bests, and clan points.`
-    : 'A Sanguine member record: drops, personal bests, and clan points.';
-
-  return [{ title }, { name: 'description', content: description }];
+export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
+  const nickname = data?.user?.nickname;
+  return pageMeta({
+    title: nickname ?? 'Member',
+    description: nickname
+      ? `${nickname}'s Sanguine record: drops, personal bests, and clan points.`
+      : 'A Sanguine member record: drops, personal bests, and clan points.',
+    pathname: location.pathname,
+  });
 };
 
 export async function loader({ params }: LoaderFunctionArgs) {

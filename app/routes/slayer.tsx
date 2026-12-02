@@ -21,6 +21,7 @@ import {
 import { formatGp, SLAYER_ICON, WHEEL_MODE } from '~/utils/slayer';
 import { usePagination } from '~/utils/use-pagination';
 import { LocalDate } from '~/components/LocalDate';
+import { pageMeta } from '~/utils/seo';
 
 type SortField = 'tasks' | 'name' | 'clanPoints' | 'bonusPoints' | 'loot';
 type SortDirection = 'asc' | 'desc';
@@ -29,16 +30,13 @@ type SortDirection = 'asc' | 'desc';
 const WIDE_COLUMN_CLASS = 'hidden justify-end md:flex lg:hidden xl:flex';
 const WIDE_CELL_CLASS = 'hidden md:block lg:hidden xl:block';
 
-export const meta: MetaFunction = () => {
-  return [
-    { title: 'Sanguine Slayer' },
-    {
-      name: 'description',
-      content:
-        'The Sanguine Slayer task log: boss tasks assigned, the drops that completed them, and the clan points they paid.',
-    },
-  ];
-};
+export const meta: MetaFunction = ({ location }) =>
+  pageMeta({
+    title: 'Slayer',
+    description:
+      'The Sanguine Slayer task log: boss tasks assigned, the drops that completed them, and the clan points they paid.',
+    pathname: location.pathname,
+  });
 
 export async function loader() {
   const [log, users, womMembers] = await Promise.all([

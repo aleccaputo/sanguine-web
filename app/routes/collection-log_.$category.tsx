@@ -22,16 +22,15 @@ import {
   type TempleClogCategoryGroup,
 } from '~/utils/collection-log';
 import { resolveClogItemData } from '~/utils/collection-log.server';
+import { pageMeta } from '~/utils/seo';
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => {
+export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
   const name = data?.categoryName ?? 'Category';
-  return [
-    { title: `Sanguine Collection Log | ${name}` },
-    {
-      name: 'description',
-      content: `Who in Sanguine has each ${name} collection log item.`,
-    },
-  ];
+  return pageMeta({
+    title: `${name} Collection Log`,
+    description: `Who in Sanguine has each ${name} collection log item.`,
+    pathname: location.pathname,
+  });
 };
 
 export async function loader({ params }: LoaderFunctionArgs) {

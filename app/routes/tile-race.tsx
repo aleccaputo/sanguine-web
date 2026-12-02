@@ -32,17 +32,15 @@ import { getTileImageUrl } from '~/utils/tile-race-images';
 import { TileArt } from '~/components/TileArt';
 import { TeamToken } from '~/components/TeamToken';
 import { assignTeamColors } from '~/utils/tile-race-teams';
+import { pageMeta } from '~/utils/seo';
 
-export const meta: MetaFunction = () => {
-  return [
-    { title: 'Tile Race' },
-    {
-      name: 'description',
-      content:
-        'The Sanguine tile race: teams roll their way across a board of PvM tasks, with live positions, current tasks, and the board itself.',
-    },
-  ];
-};
+export const meta: MetaFunction = ({ location }) =>
+  pageMeta({
+    title: 'Tile Race',
+    description:
+      'The Sanguine tile race: teams roll their way across a board of PvM tasks, with live positions, current tasks, and the board itself.',
+    pathname: location.pathname,
+  });
 
 export async function loader() {
   // Prefer the authed admin read — it carries member rosters, which the public API

@@ -24,14 +24,14 @@ import { PbTeam, rankBadge } from '~/components/PbTeam';
 import { SectionHeading } from '~/components/SectionHeading';
 import { proseLinkClass, zebraRowClass } from '~/utils/styles';
 import { LocalDate } from '~/components/LocalDate';
+import { pageMeta } from '~/utils/seo';
 
-export const meta: MetaFunction = () => [
-  { title: `${TFA_DISPLAY_NAME} Clan Firsts | Sanguine` },
-  {
-    name: 'description',
-    content: `The first Sanguine teams to clear ${TFA_DISPLAY_NAME}, and the first members to receive each of its uniques.`,
-  },
-];
+export const meta: MetaFunction = ({ location }) =>
+  pageMeta({
+    title: `${TFA_DISPLAY_NAME} Clan Firsts`,
+    description: `The first Sanguine teams to clear ${TFA_DISPLAY_NAME}, and the first members to receive each of its uniques.`,
+    pathname: location.pathname,
+  });
 
 export async function loader() {
   const [idsByName, clears] = await Promise.all([

@@ -43,6 +43,7 @@ import { buildAltsByDiscordId } from '~/utils/account-matching';
 import { EVENTS_EXCLUDED_DISCORD_IDS } from '~/utils/events-config';
 import { proseLinkClass, zebraRowClass } from '~/utils/styles';
 import { LocalDate } from '~/components/LocalDate';
+import { pageMeta } from '~/utils/seo';
 
 interface ParticipantInfo {
   participantKey: string;
@@ -65,15 +66,12 @@ interface EventStatus {
   color: string;
 }
 
-export const meta: MetaFunction<typeof loader> = ({ data }) => {
-  return [
-    { title: `${data?.compDetails.title ?? 'Sanguine Event'}` },
-    {
-      name: 'description',
-      content: `${data?.compDetails?.title ?? 'A Sanguine event'}: standings, spoons, and drop points from the Sanguine side.`,
-    },
-  ];
-};
+export const meta: MetaFunction<typeof loader> = ({ data, location }) =>
+  pageMeta({
+    title: data?.compDetails?.title ?? 'Event',
+    description: `${data?.compDetails?.title ?? 'A Sanguine event'}: standings, spoons, and drop points from the Sanguine side.`,
+    pathname: location.pathname,
+  });
 
 export const shouldRevalidate: ShouldRevalidateFunction = ({
   currentUrl,
