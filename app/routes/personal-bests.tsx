@@ -20,17 +20,17 @@ import { SectionHeading, SubsectionHeading } from '~/components/SectionHeading';
 import { StickyToolbar, SearchInput } from '~/components/StickyToolbar';
 import { EmptyState } from '~/components/EmptyState';
 import { zebraRowClass } from '~/utils/styles';
+import { pageMeta } from '~/utils/seo';
 
 const LEADERBOARD_LIMIT = 5;
 
-export const meta: MetaFunction = () => [
-  { title: 'Personal Bests | Sanguine' },
-  {
-    name: 'description',
-    content:
+export const meta: MetaFunction = ({ location }) =>
+  pageMeta({
+    title: 'Personal Bests',
+    description:
       "The clan's boss and raid personal bests: fastest times and deepest delves.",
-  },
-];
+    pathname: location.pathname,
+  });
 
 export async function loader() {
   const personalBests = await getAllPersonalBests();

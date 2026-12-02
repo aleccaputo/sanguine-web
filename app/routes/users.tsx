@@ -27,21 +27,19 @@ import { SortableHeaderButton } from '~/components/SortableHeaderButton';
 import { EmptyState } from '~/components/EmptyState';
 import { zebraRowClass } from '~/utils/styles';
 import { useSelectGhostClickGuard } from '~/utils/use-select-ghost-click';
+import { pageMeta } from '~/utils/seo';
 
 type SortField = 'rank' | 'points' | 'clanPoints' | 'name' | 'joined';
 type SortDirection = 'asc' | 'desc';
 
 const STAFF_RANKS = ['owner', 'deputy_owner', 'administrator', 'moderator'];
 
-export const meta: MetaFunction = () => {
-  return [
-    { title: 'Sanguine Members' },
-    {
-      name: 'description',
-      content: 'The Sanguine roster: ranks, drop points, and clan points.',
-    },
-  ];
-};
+export const meta: MetaFunction = ({ location }) =>
+  pageMeta({
+    title: 'Members',
+    description: 'The Sanguine roster: ranks, drop points, and clan points.',
+    pathname: location.pathname,
+  });
 
 export async function loader() {
   const [users, sanguineWomMembers, skipPurchaseSpend] = await Promise.all([

@@ -21,6 +21,8 @@ export type MembershipWithPlayer = GroupDetailsResponse['memberships'][number];
 // all use this default rather than repeating the id.
 const groupId = parseInt(process.env.WOM_GROUP_ID ?? '18435', 10);
 
+export const WOM_GROUP_URL = `https://wiseoldman.net/groups/${groupId}`;
+
 const client = remember('wom', () => {
   return new WOMClient({
     apiKey: process.env.WOM_API_KEY,

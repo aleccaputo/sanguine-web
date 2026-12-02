@@ -36,20 +36,18 @@ import {
 import { resolveClogItemData } from '~/utils/collection-log.server';
 import { useSelectGhostClickGuard } from '~/utils/use-select-ghost-click';
 import { LocalDate } from '~/components/LocalDate';
+import { pageMeta } from '~/utils/seo';
 
 type SortField = 'slots' | 'categories' | 'name' | 'lastSynced';
 type SortDirection = 'asc' | 'desc';
 
-export const meta: MetaFunction = () => {
-  return [
-    { title: 'Sanguine Collection Log' },
-    {
-      name: 'description',
-      content:
-        "The clan's collective collection log: slots filled, recent unlocks, and what Sanguine has never seen drop.",
-    },
-  ];
-};
+export const meta: MetaFunction = ({ location }) =>
+  pageMeta({
+    title: 'Collection Log',
+    description:
+      "The clan's collective collection log: slots filled, recent unlocks, and what Sanguine has never seen drop.",
+    pathname: location.pathname,
+  });
 
 export async function loader() {
   // Each Temple call settles independently: the group log is the page's

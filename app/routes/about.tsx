@@ -6,18 +6,18 @@ import { Infobox, InfoboxBand, InfoboxRow } from '~/components/Infobox';
 import { SectionHeading, SubsectionHeading } from '~/components/SectionHeading';
 import { getUsersWithNicknames } from '~/services/sanguine-service.server';
 import { getAllUserAlts } from '~/data/user';
+import { WOM_GROUP_URL } from '~/services/wom-api-service.server';
+import { TEMPLE_GROUP_URL } from '~/services/temple-api-service.server';
 import { proseLinkClass, zebraStripeClass } from '~/utils/styles';
+import { pageMeta } from '~/utils/seo';
 
-export const meta: MetaFunction = () => {
-  return [
-    { title: 'About Sanguine' },
-    {
-      name: 'description',
-      content:
-        'Sanguine, an OSRS PvM and social clan: what we raid, how points work, and how to join.',
-    },
-  ];
-};
+export const meta: MetaFunction = ({ location }) =>
+  pageMeta({
+    title: 'About',
+    description:
+      'Sanguine, an OSRS PvM and social clan: what we raid, how points work, and how to join.',
+    pathname: location.pathname,
+  });
 
 export async function loader() {
   const [users, allAlts] = await Promise.all([
@@ -31,12 +31,16 @@ export async function loader() {
     memberDiscordIds.has(alt.discordId),
   ).length;
   return json(
-    { memberCount: members.length + altCount },
+    {
+      memberCount: members.length + altCount,
+      womGroupUrl: WOM_GROUP_URL,
+      templeGroupUrl: TEMPLE_GROUP_URL,
+    },
     { headers: { 'Cache-Control': 'max-age=300' } },
   );
 }
 
-const PVM_CONTENT = ['ToB / ToB HM', 'CoX / CoX CM', 'ToA', 'Nex'];
+const PVM_CONTENT = ['ToB / ToB HM', 'CoX / CoX CM', 'ToA', 'TFA', 'Nex'];
 
 // The third entry links the activity's page, where it has one.
 const CLAN_ACTIVITIES: [name: string, detail: string, to?: string][] = [
@@ -50,7 +54,8 @@ const CLAN_ACTIVITIES: [name: string, detail: string, to?: string][] = [
 const listItemClass = `px-2 py-1 ${zebraStripeClass}`;
 
 export default function AboutRoute() {
-  const { memberCount } = useLoaderData<typeof loader>();
+  const { memberCount, womGroupUrl, templeGroupUrl } =
+    useLoaderData<typeof loader>();
 
   return (
     <Container size="4" mt="3" pb="6">
@@ -103,6 +108,25 @@ export default function AboutRoute() {
                 className={proseLinkClass}
               >
                 discord.gg/sanguine
+              </a>
+            </InfoboxRow>
+            <InfoboxRow label="Trackers">
+              <a
+                href={womGroupUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={proseLinkClass}
+              >
+                Wise Old Man
+              </a>
+              <span className="text-gray-500"> · </span>
+              <a
+                href={templeGroupUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={proseLinkClass}
+              >
+                TempleOSRS
               </a>
             </InfoboxRow>
           </dl>
@@ -200,8 +224,7 @@ export default function AboutRoute() {
               </li>
               <li className={listItemClass}>
                 <Text size="3" className="text-gray-300">
-                  <span className="text-white">10 kc</span> in either ToB, CoX,
-                  or ToA Expert
+                  <span className="text-white">50 raid kc</span> in total
                 </Text>
               </li>
               <li className={listItemClass}>

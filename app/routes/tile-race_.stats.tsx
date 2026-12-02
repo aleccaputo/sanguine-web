@@ -28,15 +28,15 @@ import {
   tallyDropsByTeam,
   UNKNOWN_MEMBER_KEY,
 } from '~/utils/tile-race-stats';
+import { pageMeta } from '~/utils/seo';
 
-export const meta: MetaFunction = () => [
-  { title: 'Tile Race Stats' },
-  {
-    name: 'description',
-    content:
+export const meta: MetaFunction = ({ location }) =>
+  pageMeta({
+    title: 'Tile Race Stats',
+    description:
       'Who got what on the Sanguine tile race: approved drops by member, team, and task.',
-  },
-];
+    pathname: location.pathname,
+  });
 
 export async function loader() {
   // The admin read carries rosters and a submitter per approved drop, and (unlike

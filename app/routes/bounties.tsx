@@ -26,17 +26,15 @@ import {
 } from '~/utils/bounty';
 import { usePagination } from '~/utils/use-pagination';
 import { LocalDate } from '~/components/LocalDate';
+import { pageMeta } from '~/utils/seo';
 
-export const meta: MetaFunction = () => {
-  return [
-    { title: 'Sanguine Bounties' },
-    {
-      name: 'description',
-      content:
-        'Clan bounties: which bosses were posted, who claimed them, and the clan points paid.',
-    },
-  ];
-};
+export const meta: MetaFunction = ({ location }) =>
+  pageMeta({
+    title: 'Bounties',
+    description:
+      'Clan bounties: which bosses were posted, who claimed them, and the clan points paid.',
+    pathname: location.pathname,
+  });
 
 export async function loader() {
   const [bounties, users, womMembers] = await Promise.all([

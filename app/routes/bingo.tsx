@@ -38,16 +38,14 @@ import {
   bingoTierFills,
   withAlpha,
 } from '~/utils/bingo-view';
+import { pageMeta } from '~/utils/seo';
 
-export const meta: MetaFunction = () => {
-  return [
-    { title: 'Sanguine Bingo' },
-    {
-      name: 'description',
-      content: 'Team boards and standings for the Sanguine clan bingo.',
-    },
-  ];
-};
+export const meta: MetaFunction = ({ location }) =>
+  pageMeta({
+    title: 'Bingo',
+    description: 'Team boards and standings for the Sanguine clan bingo.',
+    pathname: location.pathname,
+  });
 
 interface IDropView {
   tileIndex: number;
