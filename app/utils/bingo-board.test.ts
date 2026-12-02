@@ -4,6 +4,7 @@ import {
   bingoMaxPoints,
   bingoTierCount,
   bingoTilesInPlay,
+  bingoTierCountsLabel,
   describeBingoTiers,
   emptyBingoTiles,
   fitLineBonuses,
@@ -329,6 +330,30 @@ describe('describeBingoTiers', () => {
     expect(describeBingoTiers(SEED_TIERS)).toBe(
       '1 for 1 pt · 3 for 3 pts · 5 for 5 pts',
     );
+  });
+});
+
+describe('bingoTierCountsLabel', () => {
+  it('lists the drops each tier needs', () => {
+    expect(bingoTierCountsLabel(SEED_TIERS)).toBe('1/3/5');
+    expect(
+      bingoTierCountsLabel([
+        { quantity: 5, points: 1 },
+        { quantity: 15, points: 3 },
+        { quantity: 25, points: 5 },
+      ]),
+    ).toBe('5/15/25');
+  });
+
+  it('shows a single counted tier as a multiplier and a single drop as nothing', () => {
+    expect(bingoTierCountsLabel([{ quantity: 10, points: 1 }])).toBe('×10');
+    expect(bingoTierCountsLabel([{ quantity: 1, points: 3 }])).toBe('');
+  });
+
+  it('falls back to the tier count and final total when there are too many to list', () => {
+    const tiers = [1, 2, 3, 4, 5].map(quantity => ({ quantity, points: 1 }));
+
+    expect(bingoTierCountsLabel(tiers)).toBe('5 tiers · ×5');
   });
 });
 

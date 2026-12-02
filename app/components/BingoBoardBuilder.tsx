@@ -8,6 +8,7 @@ import { TileImagePicker } from '~/components/TileImagePicker';
 import { WholeNumberInput } from '~/components/WholeNumberInput';
 import {
   BINGO_MAX_TIERS,
+  bingoTierCountsLabel,
   describeBingoTiers,
   IBingoTierInput,
   IBingoTileInput,
@@ -408,11 +409,7 @@ function BingoCell({
         {index + 1}
       </span>
       <span className="absolute right-1 top-0.5 text-[11px] text-osrs-gold">
-        {tile.tiers.length > 1
-          ? `${tile.tiers.length} tiers`
-          : tile.tiers[0].quantity > 1
-            ? `×${tile.tiers[0].quantity}`
-            : ''}
+        {bingoTierCountsLabel(tile.tiers)}
       </span>
       <span className="absolute bottom-0.5 left-1 text-[11px] text-gray-400">
         {tile.tiers.at(-1)?.points ?? 0} pts
