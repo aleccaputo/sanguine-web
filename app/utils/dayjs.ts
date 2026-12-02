@@ -1,8 +1,11 @@
 import dayjs from 'dayjs';
+import customParseFormat from 'dayjs/plugin/customParseFormat';
 import utc from 'dayjs/plugin/utc';
 import { useSyncExternalStore } from 'react';
 
 dayjs.extend(utc);
+// Strict parsing of form input against a known format
+dayjs.extend(customParseFormat);
 
 export default dayjs;
 

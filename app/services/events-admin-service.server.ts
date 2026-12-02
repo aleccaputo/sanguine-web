@@ -66,7 +66,8 @@ export interface ICreateRaceInput {
   board: IBoardDefinitionInput;
   approvalsChannelId: string;
   announcementsChannelId: string;
-  days: number;
+  /** When the event ends, as an exact instant (ISO) */
+  endDate: string;
 }
 
 /** An expected rejection from the events API (validation, rule violations). */
@@ -159,7 +160,7 @@ export const createRace = (input: ICreateRaceInput, actingUserId: string) =>
       board: input.board,
       approvalsChannelId: input.approvalsChannelId,
       announcementsChannelId: input.announcementsChannelId,
-      days: input.days,
+      endDate: input.endDate,
     },
   });
 
@@ -192,13 +193,13 @@ export const updateBoard = (
   });
 
 export interface IUpdateRaceSettingsInput {
-  /** Planned length: endDate = startDate + days (draft or running) */
-  days?: number;
+  /** When the event ends, as an exact instant (ISO); draft or running */
+  endDate?: string;
   approvalsChannelId?: string;
   announcementsChannelId?: string;
 }
 
-/** Update race settings: planned length and/or the Discord channels. */
+/** Update race settings: the end date and/or the Discord channels. */
 export const updateRaceSettings = (
   input: IUpdateRaceSettingsInput,
   actingUserId: string,
@@ -309,7 +310,8 @@ export interface ICreateBingoInput {
   board: IBingoBoardInput;
   approvalsChannelId: string;
   announcementsChannelId: string;
-  days: number;
+  /** When the event ends, as an exact instant (ISO) */
+  endDate: string;
 }
 
 const orNullOn404 = async <T>(request: Promise<T>): Promise<T | null> => {
@@ -343,7 +345,7 @@ export const createBingo = (input: ICreateBingoInput, actingUserId: string) =>
       board: input.board,
       approvalsChannelId: input.approvalsChannelId,
       announcementsChannelId: input.announcementsChannelId,
-      days: input.days,
+      endDate: input.endDate,
     },
   });
 
