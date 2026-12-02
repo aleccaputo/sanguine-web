@@ -1,3 +1,5 @@
+import dayjs from '~/utils/dayjs';
+
 // Form-field parsing shared by the event admin screens (tile race, bingo).
 
 /** The team-role Select submits a role id, or this for "tag members individually". */
@@ -26,15 +28,44 @@ export const parseMemberIds = (raw: string): string[] | null => {
   }
 };
 
+// Event dates are stored as UTC instants. Staff type them as wall-clock time in
+// their own timezone; the browser converts, so the server never has to guess a
+// zone. What a `datetime-local` input holds, with and without seconds:
+const LOCAL_DATE_TIME_FORMATS = ['YYYY-MM-DDTHH:mm', 'YYYY-MM-DDTHH:mm:ss'];
+
 /**
- * The settings form's planned length. Null when it isn't a whole number of
- * days in the range the events API accepts.
+ * A stored instant as a `datetime-local` input value ("2026-12-12T23:59") in the
+ * viewer's timezone. Only meaningful in the browser: on the server it would be
+ * the server's timezone.
  */
-export const parsePlannedDays = (
+export const toLocalDateTimeInput = (iso: string): string => {
+  const instant = dayjs(iso);
+  return instant.isValid() ? instant.format(LOCAL_DATE_TIME_FORMATS[0]) : '';
+};
+
+/**
+ * The UTC instant a `datetime-local` value means in the viewer's timezone, as
+ * ISO. Empty when the field holds no complete date.
+ */
+export const localDateTimeInputToIso = (value: string): string => {
+  // Strict, so a half-typed value is not guessed at
+  const local = dayjs(value, LOCAL_DATE_TIME_FORMATS, true);
+  return local.isValid() ? local.toISOString() : '';
+};
+
+/**
+ * The end date a form posted: a UTC ISO instant that is still ahead. Null when
+ * it is missing, unreadable, or already past.
+ */
+export const parseEndDate = (
   raw: FormDataEntryValue | null,
-): number | null => {
-  const days = Number(raw);
-  return Number.isInteger(days) && days >= 1 && days <= 90 ? days : null;
+  now: number = Date.now(),
+): string | null => {
+  if (typeof raw !== 'string' || !raw) {
+    return null;
+  }
+  const end = dayjs(raw);
+  return end.isValid() && end.isAfter(now) ? end.toISOString() : null;
 };
 
 // The events API names members as Discord mentions (`<@id>`), which Discord renders

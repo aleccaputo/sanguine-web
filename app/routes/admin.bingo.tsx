@@ -40,7 +40,7 @@ import {
 import { eventsApiFailure, getRoster } from '~/services/event-admin.server';
 import {
   parseMemberIds,
-  parsePlannedDays,
+  parseEndDate,
   parseRoleId,
 } from '~/utils/event-admin-forms';
 import {
@@ -73,6 +73,7 @@ import {
   AddTeamForm,
   ChannelFields,
   DangerZone,
+  EndDateTimeField,
   EventSettingsForm,
   fieldClass,
   TeamEditFields,
@@ -160,6 +161,16 @@ export async function action({ request }: ActionFunctionArgs) {
         if (!board) {
           return json({ intent, errors: MALFORMED_BOARD }, { status: 400 });
         }
+        const endDate = parseEndDate(formData.get('endDate'));
+        if (endDate === null) {
+          return json(
+            {
+              intent,
+              errors: ['Pick an end date and time that is still ahead.'],
+            },
+            { status: 400 },
+          );
+        }
         await createBingo(
           {
             name: String(formData.get('name') ?? '').trim(),
@@ -170,7 +181,7 @@ export async function action({ request }: ActionFunctionArgs) {
             announcementsChannelId: String(
               formData.get('announcementsChannelId') ?? '',
             ),
-            days: Number(formData.get('days') ?? 14),
+            endDate,
           },
           user.discordId,
         );
@@ -244,29 +255,34 @@ export async function action({ request }: ActionFunctionArgs) {
         await removeBingoTeam(teamName, user.discordId);
         return json({ intent, errors: null });
       case 'updatesettings': {
-        const days = parsePlannedDays(formData.get('days'));
-        if (days === null) {
+        // The end is posted only when its field was changed
+        const rawEndDate = formData.get('endDate');
+        const endDate = rawEndDate ? parseEndDate(rawEndDate) : undefined;
+        if (endDate === null) {
           return json(
-            { intent, errors: ['Days must be a whole number from 1 to 90.'] },
+            {
+              intent,
+              errors: ['Pick an end date and time that is still ahead.'],
+            },
             { status: 400 },
           );
         }
-        // Channels are absent when the Discord channel list failed to load and
-        // the form degraded to days-only — omit them rather than blanking them.
+        // Channels are absent when the Discord channel list failed to load —
+        // omit them rather than blanking them.
         const approvalsChannelId = String(
           formData.get('approvalsChannelId') ?? '',
         );
         const announcementsChannelId = String(
           formData.get('announcementsChannelId') ?? '',
         );
-        await updateBingoSettings(
-          {
-            days,
-            ...(approvalsChannelId ? { approvalsChannelId } : {}),
-            ...(announcementsChannelId ? { announcementsChannelId } : {}),
-          },
-          user.discordId,
-        );
+        const settings = {
+          ...(endDate ? { endDate } : {}),
+          ...(approvalsChannelId ? { approvalsChannelId } : {}),
+          ...(announcementsChannelId ? { announcementsChannelId } : {}),
+        };
+        if (Object.keys(settings).length > 0) {
+          await updateBingoSettings(settings, user.discordId);
+        }
         return json({ intent, errors: null });
       }
       case 'start':
@@ -462,20 +478,7 @@ function CreateBingoForm({ channels }: { channels: IGuildTextChannel[] }) {
         </div>
         <Flex gap="4" wrap="wrap">
           <BoardSizeSelect size={draft.board.size} onChange={draft.resize} />
-          <div className={fieldClass}>
-            <Label className="text-lg" htmlFor="days">
-              Planned days
-            </Label>
-            <Input
-              id="days"
-              name="days"
-              type="number"
-              min={1}
-              max={90}
-              defaultValue={14}
-              className="w-24 text-lg"
-            />
-          </div>
+          <EndDateTimeField id="endDate" required />
         </Flex>
         <Flex gap="4" wrap="wrap">
           <ChannelFields channels={channels} />
@@ -539,6 +542,8 @@ function BingoDashboard({
     1,
     Math.round(dayjs(event.endDate).diff(dayjs(event.startDate), 'day', true)),
   );
+  // A running event's end is real; a draft's is only real once staff pinned it
+  const hasRealEnd = event.status !== 'DRAFT' || event.fixedEnd === true;
   const unnamed = unnamedBingoTiles(board.tiles);
   const pending = standings.reduce(
     (sum, standing) => sum + standing.pendingSubmissions,
@@ -579,25 +584,28 @@ function BingoDashboard({
             {channelName(bingo.channels.announcementsChannelId)}
           </span>
           .{' '}
-          {event.status === 'DRAFT' ? (
-            // A draft's stored dates are stale (pinned at creation) — the clock
-            // restarts when the bingo starts, so show the plan, not the dates.
+          {hasRealEnd ? (
+            <>
+              Ends{' '}
+              <span className="text-gray-100">
+                <LocalDate
+                  date={event.endDate}
+                  format="ddd MMM D, YYYY [at] h:mm A"
+                />
+              </span>
+              .
+            </>
+          ) : (
+            // A draft planned as a length: its stored dates are stale (pinned
+            // at creation) until it starts, so show the plan, not the dates.
             <>
               Runs for <span className="text-gray-100">{plannedDays}</span> days
               once started.
             </>
-          ) : (
-            <>
-              Runs through{' '}
-              <span className="text-gray-100">
-                <LocalDate date={event.endDate} format="MMM D, YYYY" />
-              </span>
-              .
-            </>
           )}
         </Text>
         <EventSettingsForm
-          plannedDays={plannedDays}
+          endDate={hasRealEnd ? event.endDate : undefined}
           channels={channels}
           approvalsChannelId={bingo.channels.approvalsChannelId}
           announcementsChannelId={bingo.channels.announcementsChannelId}
