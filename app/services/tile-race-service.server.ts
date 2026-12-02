@@ -85,6 +85,8 @@ export interface ITileRace {
     status: 'DRAFT' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
     startDate: string;
     endDate: string;
+    /** The end is an exact date and time staff chose, not start + days */
+    fixedEnd?: boolean;
   };
   board: {
     mode?: RaceMode;

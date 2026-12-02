@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Form, useNavigation } from '@remix-run/react';
 import { Box, Flex, Select, Text } from '@radix-ui/themes';
 import { Button } from '~/components/button';
@@ -9,7 +10,12 @@ import type {
   IGuildRole,
   IGuildTextChannel,
 } from '~/services/discord-admin-service.server';
-import { ROLE_NONE } from '~/utils/event-admin-forms';
+import {
+  localDateTimeInputToIso,
+  ROLE_NONE,
+  toLocalDateTimeInput,
+} from '~/utils/event-admin-forms';
+import { useHydrated } from '~/utils/dayjs';
 
 // Form pieces shared by the event admin screens (tile race, bingo). Each posts
 // to the page's own action with an `intent`, so the two screens differ only in
@@ -143,18 +149,72 @@ export function ChannelFields({
 }
 
 /**
- * Planned length and Discord channels for an open event (intent
- * `updatesettings`). No channel list (Discord API hiccup) degrades to
- * days-only — the action leaves channels untouched when they aren't submitted.
+ * When the event ends, typed in the viewer's own timezone and posted as an exact
+ * instant (ISO) under `endDate`. The conversion needs the browser's timezone, so
+ * the field fills in after hydration and posts nothing until it holds a date.
+ * With `onlyWhenChanged`, an untouched field posts nothing, so saving other
+ * settings never moves the end.
+ */
+export function EndDateTimeField({
+  id,
+  defaultIso,
+  required = false,
+  onlyWhenChanged = false,
+}: {
+  id: string;
+  /** The current end, if there is one to show */
+  defaultIso?: string;
+  required?: boolean;
+  onlyWhenChanged?: boolean;
+}) {
+  const hydrated = useHydrated();
+  // null until the viewer edits the field
+  const [edited, setEdited] = useState<string | null>(null);
+  const shown =
+    edited ?? (hydrated && defaultIso ? toLocalDateTimeInput(defaultIso) : '');
+  const posted =
+    edited === null
+      ? onlyWhenChanged
+        ? ''
+        : defaultIso ?? ''
+      : localDateTimeInputToIso(edited);
+  const zone = hydrated
+    ? Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, ' ')
+    : null;
+
+  return (
+    <div className={fieldClass}>
+      <Label className="text-lg" htmlFor={id}>
+        Ends
+        {zone && <span className="text-sm text-gray-500"> ({zone} time)</span>}
+      </Label>
+      <Input
+        id={id}
+        type="datetime-local"
+        required={required}
+        value={shown}
+        onChange={event => setEdited(event.target.value)}
+        className="w-64 text-lg"
+      />
+      <input type="hidden" name="endDate" value={posted} />
+    </div>
+  );
+}
+
+/**
+ * End date and Discord channels for an open event (intent `updatesettings`).
+ * No channel list (Discord API hiccup) degrades to the end date only — the
+ * action leaves channels untouched when they aren't submitted.
  */
 export function EventSettingsForm({
-  plannedDays,
+  endDate,
   channels,
   approvalsChannelId,
   announcementsChannelId,
   errors,
 }: {
-  plannedDays: number;
+  /** The end to show in the field; omit when the event has no real one yet */
+  endDate?: string;
   channels: IGuildTextChannel[];
   approvalsChannelId: string;
   announcementsChannelId: string;
@@ -165,20 +225,11 @@ export function EventSettingsForm({
     <>
       <Form method="post" className="mt-3 flex flex-wrap items-end gap-3">
         <input type="hidden" name="intent" value="updatesettings" />
-        <div className={fieldClass}>
-          <Label className="text-lg" htmlFor="rescheduleDays">
-            Planned days (from start)
-          </Label>
-          <Input
-            id="rescheduleDays"
-            name="days"
-            type="number"
-            min={1}
-            max={90}
-            defaultValue={plannedDays}
-            className="w-24 text-lg"
-          />
-        </div>
+        <EndDateTimeField
+          id="settingsEndDate"
+          defaultIso={endDate}
+          onlyWhenChanged
+        />
         {channels.length > 0 && (
           <ChannelFields
             channels={channels}

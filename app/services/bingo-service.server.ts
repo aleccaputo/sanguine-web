@@ -109,6 +109,8 @@ export interface IBingo {
     status: 'DRAFT' | 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
     startDate: string;
     endDate: string;
+    /** The end is an exact date and time staff chose, not start + days */
+    fixedEnd?: boolean;
   };
   board: {
     /** The grid is size x size */

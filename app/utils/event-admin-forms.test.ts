@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { mentionedMemberIds, nameMemberMentions } from './event-admin-forms';
+import {
+  localDateTimeInputToIso,
+  mentionedMemberIds,
+  nameMemberMentions,
+  parseEndDate,
+  toLocalDateTimeInput,
+} from './event-admin-forms';
 
 const message =
   'A member can only be on one team. Already on another: <@111111111111111111> (Reapers), <@222222222222222222> (Wraiths), <@111111111111111111> (Shades).';
@@ -27,5 +33,72 @@ describe('nameMemberMentions', () => {
     expect(nameMemberMentions('Add at least one team.', {})).toBe(
       'Add at least one team.',
     );
+  });
+});
+
+describe('end date and time', () => {
+  it('round-trips an instant through the datetime-local field, in any timezone', () => {
+    const iso = '2026-12-13T04:59:00.000Z';
+    const local = toLocalDateTimeInput(iso);
+
+    expect(local).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+    expect(localDateTimeInputToIso(local)).toBe(iso);
+  });
+
+  it('reads the field as the local wall-clock time it shows', () => {
+    const typed = '2026-12-12T23:59';
+
+    expect(new Date(localDateTimeInputToIso(typed)).getHours()).toBe(23);
+    expect(toLocalDateTimeInput(localDateTimeInputToIso(typed))).toBe(typed);
+  });
+
+  it('stores what staff typed in their own timezone as the matching UTC instant', () => {
+    const original = process.env.TZ;
+    try {
+      // Saturday 11:59 PM in New York (UTC-5 in December) is 04:59 UTC on Sunday
+      process.env.TZ = 'America/New_York';
+      expect(localDateTimeInputToIso('2026-12-12T23:59')).toBe(
+        '2026-12-13T04:59:00.000Z',
+      );
+      // The same stored instant shown to someone in London, then Sydney
+      process.env.TZ = 'Europe/London';
+      expect(toLocalDateTimeInput('2026-12-13T04:59:00.000Z')).toBe(
+        '2026-12-13T04:59',
+      );
+      process.env.TZ = 'Australia/Sydney';
+      expect(toLocalDateTimeInput('2026-12-13T04:59:00.000Z')).toBe(
+        '2026-12-13T15:59',
+      );
+      // Summer time is the zone's business, not ours: July in New York is UTC-4
+      process.env.TZ = 'America/New_York';
+      expect(localDateTimeInputToIso('2026-07-04T18:00')).toBe(
+        '2026-07-04T22:00:00.000Z',
+      );
+    } finally {
+      // Assigning undefined would store the string "undefined"
+      if (original === undefined) {
+        delete process.env.TZ;
+      } else {
+        process.env.TZ = original;
+      }
+    }
+  });
+
+  it('treats an empty or half-typed field as no date', () => {
+    expect(localDateTimeInputToIso('')).toBe('');
+    expect(localDateTimeInputToIso('2026-12-')).toBe('');
+    expect(toLocalDateTimeInput('not a date')).toBe('');
+  });
+
+  it('accepts only a posted end that is still ahead', () => {
+    const now = Date.parse('2026-12-02T12:00:00.000Z');
+
+    expect(parseEndDate('2026-12-13T04:59:00.000Z', now)).toBe(
+      '2026-12-13T04:59:00.000Z',
+    );
+    expect(parseEndDate('2026-12-01T00:00:00.000Z', now)).toBeNull();
+    expect(parseEndDate('saturday night', now)).toBeNull();
+    expect(parseEndDate('', now)).toBeNull();
+    expect(parseEndDate(null, now)).toBeNull();
   });
 });
