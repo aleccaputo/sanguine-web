@@ -9,6 +9,10 @@ export const getGuildMember = async (): Promise<IGuildMember | null> => ({
   nick: 'MockAdmin',
 });
 
+export const getGuildMemberNames = async (): Promise<
+  Record<string, string>
+> => ({});
+
 export const getGuildTextChannels = async (): Promise<IGuildTextChannel[]> => [
   { id: '200000000000000001', name: 'event-announcements' },
   { id: '200000000000000002', name: 'event-approvals' },

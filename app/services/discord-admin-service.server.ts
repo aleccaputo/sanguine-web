@@ -31,6 +31,7 @@ const REQUIRED_CHANNEL_PERMISSIONS = VIEW_CHANNEL | SEND_MESSAGES | EMBED_LINKS;
 export interface IGuildMember {
   roles: string[];
   nick: string | null;
+  user?: { username: string; global_name: string | null };
 }
 
 export interface IGuildTextChannel {
@@ -113,6 +114,41 @@ export const getGuildMember = async (
     );
   }
   return (await response.json()) as IGuildMember;
+};
+
+// A member's name changes rarely, and the public bingo page asks on every view.
+const MEMBER_NAME_TTL_MS = 10 * 60 * 1000;
+
+const memberNameFetcher = createCachedFetcher(
+  'discordGuildMemberName',
+  async (discordId: string): Promise<string | null> => {
+    const member = await getGuildMember(discordId);
+    return (
+      member?.nick ??
+      member?.user?.global_name ??
+      member?.user?.username ??
+      null
+    );
+  },
+  { ttlMs: MEMBER_NAME_TTL_MS },
+);
+
+/**
+ * What these members are called in the server: their server nickname, else their
+ * Discord name. Anyone not in the server, or whose lookup failed, is left out.
+ */
+export const getGuildMemberNames = async (
+  discordIds: string[],
+): Promise<Record<string, string>> => {
+  const names = await Promise.all(
+    discordIds.map(async id => ({
+      id,
+      name: await memberNameFetcher(id).catch(() => null),
+    })),
+  );
+  return Object.fromEntries(
+    names.flatMap(({ id, name }) => (name ? [[id, name]] : [])),
+  );
 };
 
 const applyOverwrite = (

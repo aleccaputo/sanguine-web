@@ -15,6 +15,17 @@ const BOSSES_AND_ACTIVITIES: [label: string, file: string][] = [
   ['Chambers of Xeric (Olm)', 'Great_Olm.png'],
   ['Theatre of Blood (Verzik)', 'Verzik_Vitur.png'],
   ['Tombs of Amascut (Wardens)', 'Tumeken%27s_Warden_(level-544).png'],
+  // "TFA" in every label so the picker lists the raid and its bosses by the
+  // abbreviation too
+  ['The Fractured Archive (TFA)', 'The_Fractured_Archive_logo.png'],
+  ['Archive Guardian (TFA)', 'Archive_Guardian.png'],
+  ['Bork (TFA)', 'Bork.png'],
+  ["Dagon'hai Elder (TFA)", 'Dagon%27hai_Elder.png'],
+  ['Dreadnoth the Jellied (TFA)', 'Dreadnoth_the_Jellied.png'],
+  ['Ezekiel (TFA)', 'Ezekiel.png'],
+  ['Moia (TFA)', 'Moia.png'],
+  ['Ocellus (TFA)', 'Ocellus.png'],
+  ['Xarth (TFA)', 'Xarth.png'],
   // God Wars
   ['General Graardor', 'General_Graardor.png'],
   ["Kree'arra", 'Kree%27arra.png'],

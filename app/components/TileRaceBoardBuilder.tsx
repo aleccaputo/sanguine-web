@@ -12,6 +12,7 @@ import { Label } from '~/components/label';
 import { getTileImageUrl } from '~/utils/tile-race-images';
 import { TileArt } from '~/components/TileArt';
 import { TileImagePicker } from '~/components/TileImagePicker';
+import { WholeNumberInput } from '~/components/WholeNumberInput';
 
 /**
  * Click-to-build board editor that renders exactly like the public race page:
@@ -203,17 +204,12 @@ export function TileRaceBoardBuilder({
                 <Label className="text-lg" htmlFor="tileAmount">
                   Tiles
                 </Label>
-                <Input
+                <WholeNumberInput
                   id="tileAmount"
-                  type="number"
                   min={1}
                   max={20}
                   value={selectedTile.amount ?? 1}
-                  onChange={e =>
-                    updateTile(selected, {
-                      amount: Math.max(1, Number(e.target.value) || 1),
-                    })
-                  }
+                  onChange={amount => updateTile(selected, { amount })}
                   className="w-24 text-lg"
                 />
               </div>
@@ -266,17 +262,15 @@ function TaskTileFields({
         <Label className="text-lg" htmlFor="tileQuantity">
           Drops needed
         </Label>
-        <Input
+        <WholeNumberInput
           id="tileQuantity"
-          type="number"
           min={1}
           max={1000}
           value={tile.quantity ?? 1}
-          onChange={e => {
-            const quantity = Math.max(1, Number(e.target.value) || 1);
+          onChange={quantity =>
             // 1 is an ordinary tile — keep the payload clean
-            onPatch({ quantity: quantity > 1 ? quantity : undefined });
-          }}
+            onPatch({ quantity: quantity > 1 ? quantity : undefined })
+          }
           className="w-24 text-lg"
         />
       </div>

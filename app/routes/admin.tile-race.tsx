@@ -10,7 +10,6 @@ import {
   useActionData,
   useFetcher,
   useLoaderData,
-  useNavigation,
 } from '@remix-run/react';
 import { useEffect, useMemo, useState } from 'react';
 import dayjs from '~/utils/dayjs';
@@ -42,7 +41,22 @@ import {
   IGuildRole,
   IGuildTextChannel,
 } from '~/services/discord-admin-service.server';
-import { getUsersWithNicknames } from '~/services/sanguine-service.server';
+import { eventsApiFailure, getRoster } from '~/services/event-admin.server';
+import {
+  parseMemberIds,
+  parsePlannedDays,
+  parseRoleId,
+} from '~/utils/event-admin-forms';
+import {
+  ActionErrors,
+  AddTeamForm,
+  ChannelFields,
+  DangerZone,
+  EventSettingsForm,
+  fieldClass,
+  TeamEditFields,
+  usePendingIntent,
+} from '~/components/EventAdminForms';
 import {
   IBoardTileInput,
   isTierBoardValid,
@@ -54,7 +68,7 @@ import type { RaceMode } from '~/services/tile-race-service.server';
 import { getTileImageUrl } from '~/utils/tile-race-images';
 import { Input } from '~/components/input';
 import { Label } from '~/components/label';
-import { IPickerMember, MemberPicker } from '~/components/MemberPicker';
+import type { IPickerMember } from '~/components/MemberPicker';
 import {
   TileRaceBoardBuilder,
   TileRaceTierBoardBuilder,
@@ -65,19 +79,6 @@ import { zebraStripeClass } from '~/utils/styles';
 import { LocalDate } from '~/components/LocalDate';
 
 export const meta: MetaFunction = () => [{ title: 'Tile Race | Events Admin' }];
-
-// The clan roster feeding the member typeahead — same source the rest of the
-// site uses for nickname resolution.
-const getRoster = async (): Promise<IPickerMember[]> => {
-  const users = await getUsersWithNicknames();
-  return users
-    .flatMap(user =>
-      user.nickname
-        ? [{ discordId: user.discordId, nickname: user.nickname }]
-        : [],
-    )
-    .sort((a, b) => a.nickname.localeCompare(b.nickname));
-};
 
 export async function loader({ request }: LoaderFunctionArgs) {
   await requireStaff(request);
@@ -159,28 +160,6 @@ const parseBoardInput = (
       tiles: (parsed as IBoardTileInput[]).map(withGuessedImage),
     },
   };
-};
-
-// The role Select submits a role id, or ROLE_NONE for "tag members individually".
-const ROLE_NONE = 'none';
-const parseRoleId = (raw: FormDataEntryValue | null): string | null => {
-  const value = String(raw ?? '').trim();
-  return /^\d{5,25}$/.test(value) ? value : null;
-};
-
-// The MemberPicker submits its selection as a JSON array of Discord ids.
-const parseMemberIds = (raw: string): string[] | null => {
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) &&
-      parsed.every(
-        (id): id is string => typeof id === 'string' && /^\d{5,25}$/.test(id),
-      )
-      ? parsed
-      : null;
-  } catch {
-    return null;
-  }
 };
 
 export async function action({ request }: ActionFunctionArgs) {
@@ -283,8 +262,8 @@ export async function action({ request }: ActionFunctionArgs) {
         await removeTeam(teamName, user.discordId);
         return json({ intent, errors: null });
       case 'updatesettings': {
-        const days = Number(formData.get('days'));
-        if (!Number.isInteger(days) || days < 1 || days > 90) {
+        const days = parsePlannedDays(formData.get('days'));
+        if (days === null) {
           return json(
             { intent, errors: ['Days must be a whole number from 1 to 90.'] },
             { status: 400 },
@@ -330,25 +309,7 @@ export async function action({ request }: ActionFunctionArgs) {
         return json({ intent, errors: ['Unknown action'] }, { status: 400 });
     }
   } catch (e) {
-    if (e instanceof EventsApiError) {
-      return json({ intent, errors: [e.message] }, { status: e.status });
-    }
-    // fetch-level failures (timeout, connection refused) never produce a Response —
-    // surface them inline like API errors instead of crashing to the error boundary
-    if (
-      e instanceof TypeError ||
-      (e instanceof Error &&
-        (e.name === 'TimeoutError' || e.name === 'AbortError'))
-    ) {
-      return json(
-        {
-          intent,
-          errors: ['The events API is unreachable. Try again shortly.'],
-        },
-        { status: 503 },
-      );
-    }
-    throw e;
+    return eventsApiFailure(e, intent);
   }
 }
 
@@ -378,20 +339,6 @@ export default function AdminTileRace() {
     <CreateRaceForm channels={channels} />
   );
 }
-
-const fieldClass = 'flex flex-col gap-1.5';
-
-// Which page-level form action is in flight, if any. Covers the whole round
-// trip — action POST *and* the loader revalidation after it — so buttons stay
-// busy until the fresh data is actually on screen (navigation.state ===
-// 'submitting' alone re-enables them while the page is still refetching).
-// Per-row fetcher actions track their own fetcher instead.
-const usePendingIntent = (): string | null => {
-  const navigation = useNavigation();
-  return navigation.state !== 'idle' && navigation.formData
-    ? String(navigation.formData.get('intent') ?? '') || null
-    : null;
-};
 
 const classicBoardValid = (tiles: IBoardTileInput[]): boolean =>
   tiles.length > 0 &&
@@ -493,18 +440,7 @@ function CreateRaceForm({ channels }: { channels: IGuildTextChannel[] }) {
           </div>
         </Flex>
         <Flex gap="4" wrap="wrap">
-          <div className={fieldClass}>
-            <Label className="text-lg" htmlFor="approvalsChannelId">
-              Approvals channel (private)
-            </Label>
-            <ChannelSelect name="approvalsChannelId" channels={channels} />
-          </div>
-          <div className={fieldClass}>
-            <Label className="text-lg" htmlFor="announcementsChannelId">
-              Announcements channel (public)
-            </Label>
-            <ChannelSelect name="announcementsChannelId" channels={channels} />
-          </div>
+          <ChannelFields channels={channels} />
         </Flex>
         <div className={fieldClass}>
           {tiered ? (
@@ -557,58 +493,6 @@ function CreateRaceForm({ channels }: { channels: IGuildTextChannel[] }) {
         </Flex>
       </Form>
     </Box>
-  );
-}
-
-function ChannelSelect({
-  name,
-  channels,
-  defaultValue,
-}: {
-  name: string;
-  channels: IGuildTextChannel[];
-  defaultValue?: string;
-}) {
-  return (
-    <Select.Root name={name} required defaultValue={defaultValue}>
-      <Select.Trigger placeholder="Pick a channel" className="min-w-56" />
-      <Select.Content>
-        {channels.map(channel => (
-          <Select.Item key={channel.id} value={channel.id}>
-            #{channel.name}
-          </Select.Item>
-        ))}
-      </Select.Content>
-    </Select.Root>
-  );
-}
-
-// Optional Discord role for a team: announcements tag the role instead of
-// pinging every member. Sourced like the channel pickers (bot token, guild
-// roles minus @everyone and bot roles); "No role" falls back to member pings.
-function RoleSelect({
-  roles,
-  defaultValue,
-  id,
-}: {
-  roles: IGuildRole[];
-  defaultValue?: string;
-  id?: string;
-}) {
-  return (
-    <Select.Root name="teamRole" defaultValue={defaultValue ?? ROLE_NONE}>
-      <Select.Trigger id={id} className="min-w-56" />
-      <Select.Content>
-        <Select.Item value={ROLE_NONE}>
-          No role — tag members individually
-        </Select.Item>
-        {roles.map(role => (
-          <Select.Item key={role.id} value={role.id}>
-            @{role.name}
-          </Select.Item>
-        ))}
-      </Select.Content>
-    </Select.Root>
   );
 }
 
@@ -691,62 +575,15 @@ function RaceDashboard({
             </>
           )}
         </Text>
-        <Form method="post" className="mt-3 flex flex-wrap items-end gap-3">
-          <input type="hidden" name="intent" value="updatesettings" />
-          <div className={fieldClass}>
-            <Label className="text-lg" htmlFor="rescheduleDays">
-              Planned days (from start)
-            </Label>
-            <Input
-              id="rescheduleDays"
-              name="days"
-              type="number"
-              min={1}
-              max={90}
-              defaultValue={plannedDays}
-              className="w-24 text-lg"
-            />
-          </div>
-          {/* No channel list (Discord API hiccup) degrades to days-only — the
-              action leaves channels untouched when they aren't submitted */}
-          {channels.length > 0 && (
-            <>
-              <div className={fieldClass}>
-                <Label className="text-lg" htmlFor="settingsApprovalsChannel">
-                  Approvals channel (private)
-                </Label>
-                <ChannelSelect
-                  name="approvalsChannelId"
-                  channels={channels}
-                  defaultValue={race.channels.approvalsChannelId}
-                />
-              </div>
-              <div className={fieldClass}>
-                <Label
-                  className="text-lg"
-                  htmlFor="settingsAnnouncementsChannel"
-                >
-                  Announcements channel (public)
-                </Label>
-                <ChannelSelect
-                  name="announcementsChannelId"
-                  channels={channels}
-                  defaultValue={race.channels.announcementsChannelId}
-                />
-              </div>
-            </>
-          )}
-          <Button
-            type="submit"
-            disabled={submitting}
-            loading={pendingIntent === 'updatesettings'}
-          >
-            Save settings
-          </Button>
-        </Form>
-        {actionData?.intent === 'updatesettings' && actionData.errors && (
-          <ActionErrors errors={actionData.errors} />
-        )}
+        <EventSettingsForm
+          plannedDays={plannedDays}
+          channels={channels}
+          approvalsChannelId={race.channels.approvalsChannelId}
+          announcementsChannelId={race.channels.announcementsChannelId}
+          errors={
+            actionData?.intent === 'updatesettings' ? actionData.errors : null
+          }
+        />
         {event.status === 'DRAFT' && (
           <Form method="post" className="mt-3">
             <input type="hidden" name="intent" value="start" />
@@ -813,54 +650,21 @@ function RaceDashboard({
             </Table.Body>
           </Table.Root>
         )}
-        <AddTeamForm roles={roles} members={members} />
+        <AddTeamForm
+          roles={roles}
+          members={members}
+          errors={actionData?.intent === 'addteam' ? actionData.errors : null}
+        />
       </Box>
 
-      <Box>
-        <SectionHeading title="Danger zone" />
-        <Flex gap="3" mt="3">
-          <Form
-            method="post"
-            onSubmit={e => {
-              if (!confirm('End the race and post final standings?'))
-                e.preventDefault();
-            }}
-          >
-            <input type="hidden" name="intent" value="end" />
-            <Button
-              variant="gold"
-              type="submit"
-              disabled={submitting}
-              loading={pendingIntent === 'end'}
-            >
-              {pendingIntent === 'end' ? 'Ending…' : 'End race'}
-            </Button>
-          </Form>
-          <Form
-            method="post"
-            onSubmit={e => {
-              if (
-                !confirm(
-                  'Cancel the race? Progress stays in the database but the race is over.',
-                )
-              )
-                e.preventDefault();
-            }}
-          >
-            <input type="hidden" name="intent" value="cancel" />
-            <Button
-              variant="danger"
-              type="submit"
-              disabled={submitting}
-              loading={pendingIntent === 'cancel'}
-            >
-              {pendingIntent === 'cancel' ? 'Cancelling…' : 'Cancel race'}
-            </Button>
-          </Form>
-        </Flex>
-        {(actionData?.intent === 'end' || actionData?.intent === 'cancel') &&
-          actionData.errors && <ActionErrors errors={actionData.errors} />}
-      </Box>
+      <DangerZone
+        noun="race"
+        errors={
+          actionData?.intent === 'end' || actionData?.intent === 'cancel'
+            ? actionData.errors
+            : null
+        }
+      />
     </Flex>
   );
 }
@@ -1036,49 +840,14 @@ function TeamRow({
             >
               <input type="hidden" name="intent" value="editteam" />
               <input type="hidden" name="team" value={standing.name} />
-              <div className={fieldClass}>
-                <Label
-                  className="text-lg"
-                  htmlFor={`editName-${standing.teamId}`}
-                >
-                  Team name
-                </Label>
-                <Input
-                  id={`editName-${standing.teamId}`}
-                  name="name"
-                  required
-                  maxLength={50}
-                  defaultValue={standing.name}
-                  className="text-lg"
-                />
-              </div>
-              <div className={fieldClass}>
-                <Label
-                  className="text-lg"
-                  htmlFor={`editMembers-${standing.teamId}`}
-                >
-                  Members
-                </Label>
-                <MemberPicker
-                  id={`editMembers-${standing.teamId}`}
-                  members={members}
-                  inputName="members"
-                  defaultSelectedIds={standing.memberDiscordIds}
-                />
-              </div>
-              <div className={fieldClass}>
-                <Label
-                  className="text-lg"
-                  htmlFor={`editRole-${standing.teamId}`}
-                >
-                  Team role
-                </Label>
-                <RoleSelect
-                  id={`editRole-${standing.teamId}`}
-                  roles={roles}
-                  defaultValue={standing.roleId ?? ROLE_NONE}
-                />
-              </div>
+              <TeamEditFields
+                teamId={standing.teamId}
+                name={standing.name}
+                memberDiscordIds={standing.memberDiscordIds}
+                roleId={standing.roleId}
+                roles={roles}
+                members={members}
+              />
               <Button
                 variant="primary"
                 type="submit"
@@ -1216,76 +985,6 @@ function EditBoardSection({
           )}
         </Flex>
       </Form>
-    </Box>
-  );
-}
-
-function AddTeamForm({
-  roles,
-  members,
-}: {
-  roles: IGuildRole[];
-  members: IPickerMember[];
-}) {
-  const actionData = useActionData<typeof action>();
-  const submitting = usePendingIntent() === 'addteam';
-
-  return (
-    <Box mt="4" className="max-w-xl">
-      <Text as="p" size="4" className="text-osrs-orange">
-        Add a team
-      </Text>
-      <Form method="post" className="mt-2 flex flex-col gap-3">
-        <input type="hidden" name="intent" value="addteam" />
-        <div className={fieldClass}>
-          <Label className="text-lg" htmlFor="teamName">
-            Team name
-          </Label>
-          <Input
-            id="teamName"
-            name="name"
-            required
-            maxLength={50}
-            className="text-lg"
-            placeholder="Blood Reapers"
-          />
-        </div>
-        <div className={fieldClass}>
-          <Label className="text-lg" htmlFor="members">
-            Members
-          </Label>
-          <MemberPicker id="members" members={members} inputName="members" />
-        </div>
-        <div className={fieldClass}>
-          <Label className="text-lg" htmlFor="teamRole">
-            Team role
-          </Label>
-          <RoleSelect id="teamRole" roles={roles} />
-        </div>
-        {actionData?.intent === 'addteam' && actionData.errors && (
-          <ActionErrors errors={actionData.errors} />
-        )}
-        <Button
-          variant="primary"
-          type="submit"
-          loading={submitting}
-          className="w-fit"
-        >
-          {submitting ? 'Adding…' : 'Add team'}
-        </Button>
-      </Form>
-    </Box>
-  );
-}
-
-function ActionErrors({ errors }: { errors: string[] }) {
-  return (
-    <Box mt="2">
-      {errors.map(error => (
-        <Text key={error} as="p" size="4" className="text-red-400">
-          {error}
-        </Text>
-      ))}
     </Box>
   );
 }
