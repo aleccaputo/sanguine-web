@@ -17,6 +17,16 @@ const TILE_IMAGE_RULES: ITileImageRule[] = [
   { keywords: ['chambers of xeric', 'chambers', 'cox', 'olm'], image: 'Great_Olm.png' },
   { keywords: ['theatre of blood', 'theatre', 'tob', 'verzik'], image: 'Verzik_Vitur.png' },
   { keywords: ['tombs of amascut', 'tombs', 'toa', 'amascut', 'warden'], image: 'Tumeken%27s_Warden_(level-544).png' },
+  // The Fractured Archive: its bosses first, so "Ocellus (TFA)" gets Ocellus, not the raid logo
+  { keywords: ['archive guardian'], image: 'Archive_Guardian.png' },
+  { keywords: ['bork'], image: 'Bork.png' },
+  { keywords: ["dagon'hai", 'dagonhai'], image: 'Dagon%27hai_Elder.png' },
+  { keywords: ['dreadnoth'], image: 'Dreadnoth_the_Jellied.png' },
+  { keywords: ['ezekiel'], image: 'Ezekiel.png' },
+  { keywords: ['moia'], image: 'Moia.png' },
+  { keywords: ['ocellus'], image: 'Ocellus.png' },
+  { keywords: ['xarth'], image: 'Xarth.png' },
+  { keywords: ['the fractured archive', 'fractured archive', 'fractured', 'tfa'], image: 'The_Fractured_Archive_logo.png' },
   { keywords: ['raid', 'raids'], image: 'Great_Olm.png' },
   // God Wars
   { keywords: ['bandos', 'graardor'], image: 'General_Graardor.png' },

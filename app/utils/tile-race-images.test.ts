@@ -19,6 +19,23 @@ describe('getTileImageUrl', () => {
     expect(getTileImageUrl('McGregor challenge')).toBeNull();
   });
 
+  it('knows The Fractured Archive by name and by abbreviation, ahead of the generic raid art', () => {
+    const tfa = `${WIKI}/The_Fractured_Archive_logo.png`;
+    expect(getTileImageUrl('TFA unique')).toBe(tfa);
+    expect(getTileImageUrl('Any Fractured Archive raid unique')).toBe(tfa);
+    expect(getTileImageUrl('Any raid unique')).toContain('Great_Olm.png');
+  });
+
+  it('prefers a Fractured Archive boss over the raid logo', () => {
+    expect(getTileImageUrl('Ocellus KC (TFA)')).toBe(`${WIKI}/Ocellus.png`);
+    expect(getTileImageUrl("Dagon'hai trio without a death")).toBe(
+      `${WIKI}/Dagon%27hai_Elder.png`,
+    );
+    expect(getTileImageUrl('Dreadnoth the Jellied')).toBe(
+      `${WIKI}/Dreadnoth_the_Jellied.png`,
+    );
+  });
+
   it('prefers the specific rule over the generic word it contains', () => {
     expect(getTileImageUrl("Phosani's Nightmare unique")).toBe(
       `${WIKI}/The_Nightmare.png`,

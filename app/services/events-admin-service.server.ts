@@ -5,6 +5,12 @@ import type {
   ITileRaceStanding,
 } from '~/services/tile-race-service.server';
 import type { IBoardTileInput } from '~/utils/tile-race-board';
+import type { IBingoBoardInput } from '~/utils/bingo-board';
+import type {
+  IBingo,
+  IBingoDrop,
+  IBingoStanding,
+} from '~/services/bingo-service.server';
 
 /**
  * Client for the sanguine-events admin API (bearer service token). Every call
@@ -268,4 +274,172 @@ export const rerollTeam = (name: string, actingUserId: string) =>
   adminRequest<{ tileIndex: number }>(
     `/races/current/teams/${encodeURIComponent(name)}/reroll`,
     { actingUserId },
+  );
+
+// ----- bingo -----
+
+/** One approved drop on a bingo tile, with who submitted it (admin payload only). */
+export interface IBingoApprovedDrop extends IBingoDrop {
+  submittedByDiscordId: string;
+}
+
+/** Admin standings carry member rosters and drop submitters; the public payload doesn't. */
+export interface IAdminBingoStanding
+  extends Omit<IBingoStanding, 'approvedDrops'> {
+  memberDiscordIds: string[];
+  /** Discord role announcements tag instead of pinging every member */
+  roleId: string | null;
+  approvedDrops: IBingoApprovedDrop[];
+}
+
+export interface IAdminBingo extends Omit<IBingo, 'standings' | 'board'> {
+  board: IBingo['board'] & {
+    /** Optimistic-concurrency token for board edits */
+    version: number;
+  };
+  standings: IAdminBingoStanding[];
+  channels: {
+    approvalsChannelId: string;
+    announcementsChannelId: string;
+  };
+}
+
+export interface ICreateBingoInput {
+  name: string;
+  board: IBingoBoardInput;
+  approvalsChannelId: string;
+  announcementsChannelId: string;
+  days: number;
+}
+
+const orNullOn404 = async <T>(request: Promise<T>): Promise<T | null> => {
+  try {
+    return await request;
+  } catch (e) {
+    if (e instanceof EventsApiError && e.status === 404) {
+      return null;
+    }
+    throw e;
+  }
+};
+
+/** The open bingo with rosters and admin-only config, or null when there isn't one. */
+export const getAdminBingo = (): Promise<IAdminBingo | null> =>
+  orNullOn404(adminRequest<IAdminBingo>('/bingos/current', { method: 'GET' }));
+
+/**
+ * The open bingo, or else the most recently completed one however long ago it
+ * ended. Null when no bingo was ever run (or the API predates the route).
+ */
+export const getLatestAdminBingo = (): Promise<IAdminBingo | null> =>
+  orNullOn404(adminRequest<IAdminBingo>('/bingos/latest', { method: 'GET' }));
+
+/** Create a draft. Tiles may still be unnamed; the API refuses to start until they aren't. */
+export const createBingo = (input: ICreateBingoInput, actingUserId: string) =>
+  adminRequest<{ eventId: string }>('/bingos', {
+    actingUserId,
+    body: {
+      name: input.name,
+      board: input.board,
+      approvalsChannelId: input.approvalsChannelId,
+      announcementsChannelId: input.announcementsChannelId,
+      days: input.days,
+    },
+  });
+
+/**
+ * Replace the board of the open bingo, draft or running. Tiles sent back with
+ * their id keep every team's progress. On a running bingo the API refuses to
+ * change the grid size, to save an unnamed tile, or to remove a tile a team has
+ * drops on. 409s if the board's version moved since it was loaded.
+ */
+export const updateBingoBoard = (
+  input: { board: IBingoBoardInput; version: number },
+  actingUserId: string,
+) =>
+  adminRequest<{ size: number; tileCount: number; version: number }>(
+    '/bingos/current/board',
+    { method: 'PUT', actingUserId, body: input },
+  );
+
+/** Update bingo settings: planned length and/or the Discord channels. */
+export const updateBingoSettings = (
+  input: IUpdateRaceSettingsInput,
+  actingUserId: string,
+) =>
+  adminRequest<{
+    name: string;
+    startDate: string;
+    endDate: string;
+    approvalsChannelId: string;
+    announcementsChannelId: string;
+  }>('/bingos/current', { method: 'PATCH', actingUserId, body: input });
+
+export const startBingo = (actingUserId: string) =>
+  adminRequest<{ started: boolean; teamCount: number }>(
+    '/bingos/current/start',
+    { actingUserId },
+  );
+
+export const endBingo = (actingUserId: string) =>
+  adminRequest<IAdminBingo>('/bingos/current/end', { actingUserId });
+
+export const cancelBingo = (actingUserId: string) =>
+  adminRequest<{ cancelled: boolean }>('/bingos/current/cancel', {
+    actingUserId,
+  });
+
+/** Unlike a race team, a bingo team must have a role: announcements tag it. */
+export const addBingoTeam = (
+  name: string,
+  memberDiscordIds: string[],
+  actingUserId: string,
+  roleId: string,
+) =>
+  adminRequest<{ teamId: string; name: string }>('/bingos/current/teams', {
+    actingUserId,
+    body: { name, memberDiscordIds, roleId },
+  });
+
+export const updateBingoTeam = (
+  name: string,
+  // The role can be swapped, not cleared
+  patch: { name?: string; memberDiscordIds?: string[]; roleId?: string },
+  actingUserId: string,
+) =>
+  adminRequest<{
+    name: string;
+    memberDiscordIds: string[];
+    roleId: string | null;
+  }>(`/bingos/current/teams/${encodeURIComponent(name)}`, {
+    method: 'PATCH',
+    actingUserId,
+    body: patch,
+  });
+
+export const removeBingoTeam = (name: string, actingUserId: string) =>
+  adminRequest<{ removed: boolean }>(
+    `/bingos/current/teams/${encodeURIComponent(name)}`,
+    { method: 'DELETE', actingUserId },
+  );
+
+/**
+ * Override: set a team's approved count on one tile (0 clears it). Running
+ * bingos only; the API announces the change and the team's new total.
+ */
+export const setBingoTileProgress = (
+  name: string,
+  tileId: string,
+  progress: number,
+  actingUserId: string,
+) =>
+  adminRequest<{
+    name: string;
+    tileId: string;
+    progress: number;
+    tier: number;
+    points: number;
+  }>(
+    `/bingos/current/teams/${encodeURIComponent(name)}/tiles/${tileId}/progress`,
+    { method: 'PUT', actingUserId, body: { progress } },
   );
