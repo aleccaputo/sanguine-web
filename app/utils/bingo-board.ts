@@ -255,6 +255,27 @@ export const describeBingoTiers = (tiers: IBingoTierInput[]): string => {
     .join(' · ');
 };
 
+/** Past this many tiers the counts no longer fit in a tile's corner. */
+const TIER_COUNTS_MAX_LISTED = 4;
+
+/**
+ * The drop counts shown in the corner of a builder tile: "5/15/25" for a tiered
+ * tile, "×10" for a single counted tier, nothing for a single drop. A tile with
+ * too many tiers to list says how many there are and the final count instead.
+ */
+export const bingoTierCountsLabel = (tiers: IBingoTierInput[]): string => {
+  const last = tiers.at(-1);
+  if (!last) {
+    return '';
+  }
+  if (tiers.length === 1) {
+    return last.quantity > 1 ? `×${last.quantity}` : '';
+  }
+  return tiers.length <= TIER_COUNTS_MAX_LISTED
+    ? tiers.map(tier => tier.quantity).join('/')
+    : `${tiers.length} tiers · ×${last.quantity}`;
+};
+
 /**
  * The bonus list the builder edits and submits: exactly one entry per tier the
  * board can reach. A missing higher tier inherits the last one (which is what
