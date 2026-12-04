@@ -77,11 +77,18 @@ export async function loader() {
   // here so Discord ids never reach the browser. The public read decides what
   // shows once the bingo has ended.
   const openBingo = await getAdminBingo().catch(() => null);
+  // "The events service has no bingo" and "the events service did not answer" are
+  // different pages: the first is the old page, the second asks the visitor to wait.
+  let unavailable = false;
   const bingo: IBingo | null =
-    openBingo ?? (await getCurrentBingo().catch(() => null));
+    openBingo ??
+    (await getCurrentBingo().catch(() => {
+      unavailable = true;
+      return null;
+    }));
   // A draft is served too: the page shows its board under a "starts at" notice
   if (!bingo) {
-    return json({ bingo: null });
+    return json({ bingo: null, unavailable });
   }
   // An ended bingo is no longer the open one, but its final standings still say
   // who got each drop: the latest admin read carries that for the same event.
@@ -103,6 +110,7 @@ export async function loader() {
   ]);
 
   return json({
+    unavailable: false,
     bingo: {
       event: bingo.event,
       board: {
@@ -204,9 +212,42 @@ const gridStyle = (size: number) => ({
 });
 
 export default function BingoRoute() {
-  const { bingo } = useLoaderData<typeof loader>();
+  const { bingo, unavailable } = useLoaderData<typeof loader>();
+  if (bingo) {
+    return <BingoBoards bingo={bingo} />;
+  }
   // No bingo in the events service: the old page (external tool + its rules)
-  return bingo ? <BingoBoards bingo={bingo} /> : <LegacyBingoPage />;
+  return unavailable ? <BingoUnavailable /> : <LegacyBingoPage />;
+}
+
+/** How often the "unavailable" page asks again on its own */
+const UNAVAILABLE_RETRY_MS = 15_000;
+
+/**
+ * The events service did not answer (a deploy, a blip). The board comes back on
+ * its own: the page keeps asking while the tab is in view.
+ */
+function BingoUnavailable() {
+  const revalidator = useRevalidator();
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!document.hidden && revalidator.state === 'idle') {
+        revalidator.revalidate();
+      }
+    }, UNAVAILABLE_RETRY_MS);
+    return () => clearInterval(timer);
+  }, [revalidator]);
+  return (
+    <Box>
+      <PageHeader title="Bingo" iconSrc="/sanguine_icon_small.png">
+        The board is taking a moment to load
+      </PageHeader>
+      <EmptyState>
+        The bingo board could not be loaded just now. Nothing is lost: scores and
+        submissions are safe. This page retries on its own every few seconds.
+      </EmptyState>
+    </Box>
+  );
 }
 
 const START_DATE_FORMAT = 'dddd, MMMM D [at] h:mm A';

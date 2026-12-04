@@ -507,8 +507,8 @@ function CreateBingoForm({ channels }: { channels: IGuildTextChannel[] }) {
           <BoardSummary board={draft.board} unnamed={draft.unnamed} />
           <Text size="3" className="text-gray-500">
             The draft can be saved with tiles still unnamed and finished later.
-            Nothing is visible to teams, and nothing can be submitted, until you
-            start it.
+            The public bingo page shows the draft board and teams as soon as
+            they are saved; nothing can be submitted until you start it.
           </Text>
           <BingoBoardBuilder
             size={draft.board.size}
@@ -646,7 +646,18 @@ function BingoDashboard({
           }
         />
         {event.status === 'DRAFT' && (
-          <Form method="post" className="mt-3">
+          <Form
+            method="post"
+            className="mt-3"
+            onSubmit={e => {
+              if (
+                !confirm(
+                  'Start the bingo now? The kickoff is announced in Discord and submissions open. This uses the board as last saved: unsaved board edits are not included.',
+                )
+              )
+                e.preventDefault();
+            }}
+          >
             <input type="hidden" name="intent" value="start" />
             <Flex align="center" gap="3" wrap="wrap">
               <Button
@@ -737,6 +748,7 @@ function BingoDashboard({
 
       <DangerZone
         noun="bingo"
+        pendingSubmissions={pending}
         errors={
           actionData?.intent === 'end' || actionData?.intent === 'cancel'
             ? actionData.errors

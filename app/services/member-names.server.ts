@@ -16,7 +16,10 @@ const MAX_DISCORD_LOOKUPS = 25;
 export const getMemberNameMap = async (
   discordIds: string[],
 ): Promise<Record<string, string>> => {
-  const nicknames = await getNicknameMapByDiscordIds(discordIds);
+  // Names are decoration: a clan database hiccup must not take the page down
+  const nicknames = await getNicknameMapByDiscordIds(discordIds).catch(
+    (): Record<string, string> => ({}),
+  );
   const unnamed = discordIds
     .filter(id => !nicknames[id])
     .slice(0, MAX_DISCORD_LOOKUPS);
