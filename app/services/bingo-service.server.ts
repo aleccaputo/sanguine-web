@@ -111,6 +111,8 @@ export interface IBingo {
     endDate: string;
     /** The end is an exact date and time staff chose, not start + days */
     fixedEnd?: boolean;
+    /** When staff expect to start a draft; null or absent when not set */
+    plannedStart?: string | null;
   };
   board: {
     /** The grid is size x size */

@@ -11,6 +11,7 @@ import type {
   IGuildTextChannel,
 } from '~/services/discord-admin-service.server';
 import {
+  CLEARED_DATE,
   localDateTimeInputToIso,
   ROLE_NONE,
   toLocalDateTimeInput,
@@ -149,23 +150,30 @@ export function ChannelFields({
 }
 
 /**
- * When the event ends, typed in the viewer's own timezone and posted as an exact
- * instant (ISO) under `endDate`. The conversion needs the browser's timezone, so
+ * A date and time typed in the viewer's own timezone and posted as an exact
+ * instant (ISO) under `name`. The conversion needs the browser's timezone, so
  * the field fills in after hydration and posts nothing until it holds a date.
  * With `onlyWhenChanged`, an untouched field posts nothing, so saving other
- * settings never moves the end.
+ * settings never moves the date. With `clearable`, emptying a field that held a
+ * date posts `CLEARED_DATE`, which is how an optional date is removed.
  */
-export function EndDateTimeField({
+export function LocalDateTimeField({
   id,
+  name,
+  label,
   defaultIso,
   required = false,
   onlyWhenChanged = false,
+  clearable = false,
 }: {
   id: string;
-  /** The current end, if there is one to show */
+  name: string;
+  label: string;
+  /** The current value, if there is one to show */
   defaultIso?: string;
   required?: boolean;
   onlyWhenChanged?: boolean;
+  clearable?: boolean;
 }) {
   const hydrated = useHydrated();
   // null until the viewer edits the field
@@ -177,7 +185,9 @@ export function EndDateTimeField({
       ? onlyWhenChanged
         ? ''
         : defaultIso ?? ''
-      : localDateTimeInputToIso(edited);
+      : clearable && edited === '' && defaultIso
+        ? CLEARED_DATE
+        : localDateTimeInputToIso(edited);
   const zone = hydrated
     ? Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, ' ')
     : null;
@@ -185,7 +195,7 @@ export function EndDateTimeField({
   return (
     <div className={fieldClass}>
       <Label className="text-lg" htmlFor={id}>
-        Ends
+        {label}
         {zone && <span className="text-sm text-gray-500"> ({zone} time)</span>}
       </Label>
       <Input
@@ -196,18 +206,30 @@ export function EndDateTimeField({
         onChange={event => setEdited(event.target.value)}
         className="w-64 text-lg"
       />
-      <input type="hidden" name="endDate" value={posted} />
+      <input type="hidden" name={name} value={posted} />
     </div>
   );
+}
+
+/** When the event ends, posted under `endDate`. */
+export function EndDateTimeField(
+  props: Omit<
+    Parameters<typeof LocalDateTimeField>[0],
+    'name' | 'label' | 'clearable'
+  >,
+) {
+  return <LocalDateTimeField {...props} name="endDate" label="Ends" />;
 }
 
 /**
  * End date and Discord channels for an open event (intent `updatesettings`).
  * No channel list (Discord API hiccup) degrades to the end date only — the
- * action leaves channels untouched when they aren't submitted.
+ * action leaves channels untouched when they aren't submitted. A draft whose
+ * public page announces its start also gets a "Starts" field (`plannedStart`).
  */
 export function EventSettingsForm({
   endDate,
+  plannedStart,
   channels,
   approvalsChannelId,
   announcementsChannelId,
@@ -215,6 +237,11 @@ export function EventSettingsForm({
 }: {
   /** The end to show in the field; omit when the event has no real one yet */
   endDate?: string;
+  /**
+   * When the draft is expected to start, null for "not set yet". Omit to leave
+   * the field out (a running event, or one whose page doesn't announce it).
+   */
+  plannedStart?: string | null;
   channels: IGuildTextChannel[];
   approvalsChannelId: string;
   announcementsChannelId: string;
@@ -225,6 +252,16 @@ export function EventSettingsForm({
     <>
       <Form method="post" className="mt-3 flex flex-wrap items-end gap-3">
         <input type="hidden" name="intent" value="updatesettings" />
+        {plannedStart !== undefined && (
+          <LocalDateTimeField
+            id="settingsPlannedStart"
+            name="plannedStart"
+            label="Starts"
+            defaultIso={plannedStart ?? undefined}
+            onlyWhenChanged
+            clearable
+          />
+        )}
         <EndDateTimeField
           id="settingsEndDate"
           defaultIso={endDate}

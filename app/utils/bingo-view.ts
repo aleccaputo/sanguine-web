@@ -125,3 +125,26 @@ export const bingoLeaderLine = (
       : `${leaders.length} teams`;
   return `${who} tied ${over ? 'for 1st' : 'for the lead'} on ${points}`;
 };
+
+/**
+ * How long until a bingo starts, for the pre-start notice: "in 2 days 3 hours",
+ * "in 5 hours 12 minutes", "in 12 minutes". The two largest units only, and
+ * null once the moment has arrived.
+ */
+export const startsInLabel = (msUntilStart: number): string | null => {
+  const totalMinutes = Math.ceil(msUntilStart / 60_000);
+  if (totalMinutes <= 0) {
+    return null;
+  }
+  const unit = (n: number, name: string) => `${n} ${name}${n === 1 ? '' : 's'}`;
+  const days = Math.floor(totalMinutes / (24 * 60));
+  const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
+  const minutes = totalMinutes % 60;
+  const parts =
+    days > 0
+      ? [unit(days, 'day'), hours > 0 ? unit(hours, 'hour') : null]
+      : hours > 0
+        ? [unit(hours, 'hour'), minutes > 0 ? unit(minutes, 'minute') : null]
+        : [unit(minutes, 'minute')];
+  return `in ${parts.filter(Boolean).join(' ')}`;
+};

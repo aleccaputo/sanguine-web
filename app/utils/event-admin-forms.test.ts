@@ -3,7 +3,9 @@ import {
   localDateTimeInputToIso,
   mentionedMemberIds,
   nameMemberMentions,
+  CLEARED_DATE,
   parseEndDate,
+  parsePlannedStart,
   toLocalDateTimeInput,
 } from './event-admin-forms';
 
@@ -100,5 +102,32 @@ describe('end date and time', () => {
     expect(parseEndDate('saturday night', now)).toBeNull();
     expect(parseEndDate('', now)).toBeNull();
     expect(parseEndDate(null, now)).toBeNull();
+  });
+});
+
+describe('parsePlannedStart', () => {
+  const now = Date.parse('2026-12-03T12:00:00.000Z');
+
+  it('reads an untouched field as no change', () => {
+    expect(parsePlannedStart('', now)).toEqual({ kind: 'unchanged' });
+    expect(parsePlannedStart(null, now)).toEqual({ kind: 'unchanged' });
+  });
+
+  it('reads an emptied field as a request to clear the start', () => {
+    expect(parsePlannedStart(CLEARED_DATE, now)).toEqual({ kind: 'clear' });
+  });
+
+  it('takes an instant that is still ahead, as UTC', () => {
+    expect(parsePlannedStart('2026-12-04T18:00:00-05:00', now)).toEqual({
+      kind: 'set',
+      iso: '2026-12-04T23:00:00.000Z',
+    });
+  });
+
+  it('rejects a start that has passed or is unreadable', () => {
+    expect(parsePlannedStart('2026-12-03T11:59:00.000Z', now)).toEqual({
+      kind: 'invalid',
+    });
+    expect(parsePlannedStart('friday at 6', now)).toEqual({ kind: 'invalid' });
   });
 });
