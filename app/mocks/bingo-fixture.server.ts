@@ -352,7 +352,17 @@ export const mockAdminBingo: IAdminBingo = {
  */
 export const mockDraftAdminBingo: IAdminBingo = {
   ...mockAdminBingo,
-  event: { ...mockAdminBingo.event, status: 'DRAFT' },
+  event: {
+    ...mockAdminBingo.event,
+    status: 'DRAFT',
+    fixedEnd: true,
+    endDate: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
+    // MOCK_DRAFT_NO_START=1 previews a draft nobody has given a start time
+    plannedStart:
+      process.env.MOCK_DRAFT_NO_START === '1'
+        ? null
+        : new Date(Date.now() + 44.5 * 60 * 60 * 1000).toISOString(),
+  },
   board: {
     ...mockAdminBingo.board,
     tiles: tiles.map(tile =>

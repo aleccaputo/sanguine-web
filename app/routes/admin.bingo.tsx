@@ -41,6 +41,7 @@ import { eventsApiFailure, getRoster } from '~/services/event-admin.server';
 import {
   parseMemberIds,
   parseEndDate,
+  parsePlannedStart,
   parseRoleId,
 } from '~/utils/event-admin-forms';
 import {
@@ -267,6 +268,17 @@ export async function action({ request }: ActionFunctionArgs) {
             { status: 400 },
           );
         }
+        // Likewise the start, which can also be cleared
+        const start = parsePlannedStart(formData.get('plannedStart'));
+        if (start.kind === 'invalid') {
+          return json(
+            {
+              intent,
+              errors: ['Pick a start date and time that is still ahead.'],
+            },
+            { status: 400 },
+          );
+        }
         // Channels are absent when the Discord channel list failed to load —
         // omit them rather than blanking them.
         const approvalsChannelId = String(
@@ -277,6 +289,8 @@ export async function action({ request }: ActionFunctionArgs) {
         );
         const settings = {
           ...(endDate ? { endDate } : {}),
+          ...(start.kind === 'set' ? { plannedStart: start.iso } : {}),
+          ...(start.kind === 'clear' ? { plannedStart: null } : {}),
           ...(approvalsChannelId ? { approvalsChannelId } : {}),
           ...(announcementsChannelId ? { announcementsChannelId } : {}),
         };
@@ -584,6 +598,21 @@ function BingoDashboard({
             {channelName(bingo.channels.announcementsChannelId)}
           </span>
           .{' '}
+          {event.status === 'DRAFT' &&
+            (event.plannedStart ? (
+              <>
+                Starts{' '}
+                <span className="text-gray-100">
+                  <LocalDate
+                    date={event.plannedStart}
+                    format="ddd MMM D, YYYY [at] h:mm A"
+                  />
+                </span>{' '}
+                on the public page.{' '}
+              </>
+            ) : (
+              <>No start time on the public page yet. </>
+            ))}
           {hasRealEnd ? (
             <>
               Ends{' '}
@@ -606,6 +635,9 @@ function BingoDashboard({
         </Text>
         <EventSettingsForm
           endDate={hasRealEnd ? event.endDate : undefined}
+          plannedStart={
+            event.status === 'DRAFT' ? event.plannedStart ?? null : undefined
+          }
           channels={channels}
           approvalsChannelId={bingo.channels.approvalsChannelId}
           announcementsChannelId={bingo.channels.announcementsChannelId}

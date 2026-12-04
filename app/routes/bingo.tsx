@@ -1,8 +1,10 @@
 import { json, MetaFunction } from '@remix-run/node';
+import { useEffect, useState } from 'react';
 import {
   Link,
   ShouldRevalidateFunction,
   useLoaderData,
+  useRevalidator,
   useSearchParams,
 } from '@remix-run/react';
 import { Box, Flex, Popover, Table, Text } from '@radix-ui/themes';
@@ -36,8 +38,10 @@ import {
   latestBingoDrops,
   bingoStars,
   bingoTierFills,
+  startsInLabel,
   withAlpha,
 } from '~/utils/bingo-view';
+import dayjs, { useHydrated, useLocalDayjs } from '~/utils/dayjs';
 import { pageMeta } from '~/utils/seo';
 
 export const meta: MetaFunction = ({ location }) =>
@@ -75,8 +79,8 @@ export async function loader() {
   const openBingo = await getAdminBingo().catch(() => null);
   const bingo: IBingo | null =
     openBingo ?? (await getCurrentBingo().catch(() => null));
-  // Drafts are staff-only
-  if (!bingo || bingo.event.status === 'DRAFT') {
+  // A draft is served too: the page shows its board under a "starts at" notice
+  if (!bingo) {
     return json({ bingo: null });
   }
   // An ended bingo is no longer the open one, but its final standings still say
@@ -205,6 +209,109 @@ export default function BingoRoute() {
   return bingo ? <BingoBoards bingo={bingo} /> : <LegacyBingoPage />;
 }
 
+const START_DATE_FORMAT = 'dddd, MMMM D [at] h:mm A';
+/** How often the notice re-reads the clock, and once due, the server */
+const START_TICK_MS = 30_000;
+// Room the notice takes above the board, which the board's height gives up
+const START_NOTICE_REM = 5;
+
+/**
+ * Shown above a draft's board: when the bingo starts, in the viewer's own
+ * timezone, with a countdown. Once the start time has passed it keeps asking the
+ * server, so the page switches to the live bingo on its own when staff press Start.
+ */
+function StartNotice({ event }: { event: IBingo['event'] }) {
+  const plannedStart = event.plannedStart ?? null;
+  // A draft planned as a length has no real end until it starts
+  const endDate = event.fixedEnd ? event.endDate : null;
+  const hydrated = useHydrated();
+  const day = useLocalDayjs();
+  const revalidator = useRevalidator();
+  // The clock is only read after hydration, so the server HTML always matches
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), START_TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  const msUntilStart =
+    plannedStart && now !== null ? dayjs(plannedStart).valueOf() - now : null;
+  const due = msUntilStart !== null && msUntilStart <= 0;
+  const startsIn = msUntilStart === null ? null : startsInLabel(msUntilStart);
+  useEffect(() => {
+    if (due && revalidator.state === 'idle') {
+      revalidator.revalidate();
+    }
+    // Once per tick while due, not on every revalidator state change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [due, now]);
+  // UTC until hydrated (see useLocalDayjs), and labelled as whichever it is
+  const zone = hydrated
+    ? Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, ' ')
+    : 'UTC';
+
+  return (
+    <Flex
+      align="baseline"
+      wrap="wrap"
+      className="mb-5 gap-x-4 gap-y-1 rounded-sm border border-osrs-gold/40 bg-osrs-gold/5 px-4 py-3"
+    >
+      <Text size="2" className="uppercase tracking-widest text-gray-500">
+        {!plannedStart
+          ? 'Starting soon'
+          : due
+            ? 'Starting any minute'
+            : 'Starts'}
+      </Text>
+      {plannedStart ? (
+        <>
+          <Text size="6" className="text-osrs-gold">
+            {day(plannedStart).format(START_DATE_FORMAT)}
+          </Text>
+          <Text size="2" className="text-gray-500">
+            {zone} time
+            {startsIn && (
+              <>
+                {' · '}
+                <span className="text-gray-100">{startsIn}</span>
+              </>
+            )}
+          </Text>
+        </>
+      ) : (
+        <Text size="3" className="text-gray-100">
+          The start time hasn&apos;t been announced yet.
+        </Text>
+      )}
+      {endDate && (
+        <Text size="2" className="text-gray-500 sm:ml-auto">
+          Ends{' '}
+          <span className="text-gray-100">
+            {day(endDate).format(START_DATE_FORMAT)}
+          </span>
+        </Text>
+      )}
+    </Flex>
+  );
+}
+
+// Stands in for a team on a draft nobody has been added to yet, so the board
+// still has something to draw: every tile untouched.
+const NO_TEAM: ITeamView = {
+  teamId: '',
+  name: 'Board',
+  rank: 1,
+  points: 0,
+  tilePoints: 0,
+  linePoints: 0,
+  completedTiles: 0,
+  pendingSubmissions: 0,
+  tiles: [],
+  lines: [],
+  memberNames: [],
+  drops: [],
+};
+
 function BingoBoards({
   bingo,
 }: {
@@ -217,9 +324,13 @@ function BingoBoards({
   const { event, board, teams } = bingo;
   const [searchParams] = useSearchParams();
   const colorByTeamId = assignTeamColors(teams, BINGO_TEAM_COLORS);
+  // Before kickoff the board is on show but nobody has scored
+  const isDraft = event.status === 'DRAFT';
   // ?team= picks the board, defaulting to the leader's
   const selected =
-    teams.find(team => team.name === searchParams.get('team')) ?? teams[0];
+    teams.find(team => team.name === searchParams.get('team')) ??
+    teams[0] ??
+    NO_TEAM;
   const leaderLine = bingoLeaderLine(teams, {
     over: event.status === 'COMPLETED',
   });
@@ -245,27 +356,39 @@ function BingoBoards({
         {leaderLine && ` · ${leaderLine}`}
       </PageHeader>
 
-      {teams.length === 0 ? (
+      {isDraft && <StartNotice event={event} />}
+
+      {teams.length === 0 && !isDraft ? (
         <EmptyState>No teams yet.</EmptyState>
       ) : (
         <Flex direction="column" gap="6">
           {/* Wide screens: the board fills the left, teams stack down the right.
-              Narrow ones: teams first, since that is where a board is picked. */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
-            <Box className="min-w-0 lg:order-2">
-              <SectionHeading title="Teams" />
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
-                {teams.map(team => (
-                  <TeamCard
-                    key={team.teamId}
-                    team={team}
-                    board={board}
-                    color={colorByTeamId[team.teamId]}
-                    selected={team.teamId === selected.teamId}
-                  />
-                ))}
-              </div>
-            </Box>
+              Narrow ones: teams first, since that is where a board is picked.
+              A draft with no teams yet is the board alone. */}
+          <div
+            className={
+              teams.length > 0
+                ? 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]'
+                : undefined
+            }
+          >
+            {teams.length > 0 && (
+              <Box className="min-w-0 lg:order-2">
+                <SectionHeading title="Teams" />
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                  {teams.map(team => (
+                    <TeamCard
+                      key={team.teamId}
+                      team={team}
+                      board={board}
+                      color={colorByTeamId[team.teamId]}
+                      selected={team.teamId === selected.teamId}
+                      preStart={isDraft}
+                    />
+                  ))}
+                </div>
+              </Box>
+            )}
 
             <Box className="min-w-0 lg:order-1">
               <TeamBoard
@@ -273,91 +396,94 @@ function BingoBoards({
                 teams={teams}
                 board={board}
                 colorByTeamId={colorByTeamId}
+                preStart={isDraft}
               />
             </Box>
           </div>
 
-          <Box>
-            <SectionHeading title="Latest drops" />
-            {latestDrops.length === 0 ? (
-              <EmptyState>No drops yet.</EmptyState>
-            ) : (
-              <Table.Root size="2" mt="2">
-                <Table.Header>
-                  <Table.Row>
-                    <Table.ColumnHeaderCell className="text-osrs-orange">
-                      When
-                    </Table.ColumnHeaderCell>
-                    <Table.ColumnHeaderCell className="text-osrs-orange">
-                      Team
-                    </Table.ColumnHeaderCell>
-                    <Table.ColumnHeaderCell className="text-osrs-orange">
-                      Tile
-                    </Table.ColumnHeaderCell>
-                    <Table.ColumnHeaderCell className="text-osrs-orange">
-                      Item
-                    </Table.ColumnHeaderCell>
-                    <Table.ColumnHeaderCell className="hidden text-osrs-orange sm:table-cell">
-                      By
-                    </Table.ColumnHeaderCell>
-                    <Table.ColumnHeaderCell className="hidden text-osrs-orange md:table-cell">
-                      Note
-                    </Table.ColumnHeaderCell>
-                  </Table.Row>
-                </Table.Header>
-                <Table.Body>
-                  {latestDrops.map(({ team, drop }, i) => (
-                    <Table.Row
-                      key={`${team.teamId}-${drop.tileIndex}-${drop.approvedAt}-${i}`}
-                      className={zebraStripeClass}
-                    >
-                      <Table.Cell>
-                        <Text
-                          size="2"
-                          className="whitespace-nowrap text-gray-500"
-                        >
-                          {dropDate(drop.approvedAt)}
-                        </Text>
-                      </Table.Cell>
-                      <Table.Cell>
-                        <Flex align="center" gap="2">
-                          <TeamToken
-                            name={team.name}
-                            color={colorByTeamId[team.teamId]}
-                            size="sm"
-                          />
-                          <Text size="2" className="text-gray-100">
-                            {team.name}
-                          </Text>
-                        </Flex>
-                      </Table.Cell>
-                      <Table.Cell>
-                        <Text size="2" className="text-gray-300">
-                          {board.tiles[drop.tileIndex]?.name ??
-                            `Tile ${drop.tileIndex + 1}`}
-                        </Text>
-                      </Table.Cell>
-                      <Table.Cell>
-                        <Text size="2" className="text-gray-100">
-                          {drop.item ?? ''}
-                        </Text>
-                      </Table.Cell>
-                      <Table.Cell className="hidden sm:table-cell">
-                        <Text size="2" className="text-sanguine-bright">
-                          {drop.submittedBy ?? ''}
-                        </Text>
-                      </Table.Cell>
-                      <Table.Cell className="hidden md:table-cell">
-                        <Text size="2" className="text-gray-400">
-                          {drop.note ? `“${drop.note}”` : ''}
-                        </Text>
-                      </Table.Cell>
+          {!isDraft && (
+            <Box>
+              <SectionHeading title="Latest drops" />
+              {latestDrops.length === 0 ? (
+                <EmptyState>No drops yet.</EmptyState>
+              ) : (
+                <Table.Root size="2" mt="2">
+                  <Table.Header>
+                    <Table.Row>
+                      <Table.ColumnHeaderCell className="text-osrs-orange">
+                        When
+                      </Table.ColumnHeaderCell>
+                      <Table.ColumnHeaderCell className="text-osrs-orange">
+                        Team
+                      </Table.ColumnHeaderCell>
+                      <Table.ColumnHeaderCell className="text-osrs-orange">
+                        Tile
+                      </Table.ColumnHeaderCell>
+                      <Table.ColumnHeaderCell className="text-osrs-orange">
+                        Item
+                      </Table.ColumnHeaderCell>
+                      <Table.ColumnHeaderCell className="hidden text-osrs-orange sm:table-cell">
+                        By
+                      </Table.ColumnHeaderCell>
+                      <Table.ColumnHeaderCell className="hidden text-osrs-orange md:table-cell">
+                        Note
+                      </Table.ColumnHeaderCell>
                     </Table.Row>
-                  ))}
-                </Table.Body>
-              </Table.Root>
-            )}
-          </Box>
+                  </Table.Header>
+                  <Table.Body>
+                    {latestDrops.map(({ team, drop }, i) => (
+                      <Table.Row
+                        key={`${team.teamId}-${drop.tileIndex}-${drop.approvedAt}-${i}`}
+                        className={zebraStripeClass}
+                      >
+                        <Table.Cell>
+                          <Text
+                            size="2"
+                            className="whitespace-nowrap text-gray-500"
+                          >
+                            {dropDate(drop.approvedAt)}
+                          </Text>
+                        </Table.Cell>
+                        <Table.Cell>
+                          <Flex align="center" gap="2">
+                            <TeamToken
+                              name={team.name}
+                              color={colorByTeamId[team.teamId]}
+                              size="sm"
+                            />
+                            <Text size="2" className="text-gray-100">
+                              {team.name}
+                            </Text>
+                          </Flex>
+                        </Table.Cell>
+                        <Table.Cell>
+                          <Text size="2" className="text-gray-300">
+                            {board.tiles[drop.tileIndex]?.name ??
+                              `Tile ${drop.tileIndex + 1}`}
+                          </Text>
+                        </Table.Cell>
+                        <Table.Cell>
+                          <Text size="2" className="text-gray-100">
+                            {drop.item ?? ''}
+                          </Text>
+                        </Table.Cell>
+                        <Table.Cell className="hidden sm:table-cell">
+                          <Text size="2" className="text-sanguine-bright">
+                            {drop.submittedBy ?? ''}
+                          </Text>
+                        </Table.Cell>
+                        <Table.Cell className="hidden md:table-cell">
+                          <Text size="2" className="text-gray-400">
+                            {drop.note ? `“${drop.note}”` : ''}
+                          </Text>
+                        </Table.Cell>
+                      </Table.Row>
+                    ))}
+                  </Table.Body>
+                </Table.Root>
+              )}
+            </Box>
+          )}
         </Flex>
       )}
     </Box>
@@ -370,11 +496,14 @@ function TeamCard({
   board,
   color,
   selected,
+  preStart = false,
 }: {
   team: ITeamView;
   board: IBoardView;
   color: string;
   selected: boolean;
+  /** A draft: no rank or score to show yet, so the roster gets the room */
+  preStart?: boolean;
 }) {
   const bingoTiers = bingoTierByTile(board.lines, team.lines);
 
@@ -417,28 +546,36 @@ function TeamCard({
             {team.name}
           </Text>
         </Flex>
-        <Text size="2" className="text-gray-400">
-          {ordinal(team.rank)} ·{' '}
-          <span className="text-gray-100">{pts(team.points)}</span>
-        </Text>
-        <Text size="2" className="text-gray-500">
-          {team.completedTiles}/{board.tiles.length} tiles
-          {team.lines.length > 0 && (
-            <>
-              {' · '}
-              <span className="text-osrs-gold">
-                {team.lines.length} bingo{team.lines.length === 1 ? '' : 's'}
-              </span>
-            </>
-          )}
-        </Text>
+        {!preStart && (
+          <>
+            <Text size="2" className="text-gray-400">
+              {ordinal(team.rank)} ·{' '}
+              <span className="text-gray-100">{pts(team.points)}</span>
+            </Text>
+            <Text size="2" className="text-gray-500">
+              {team.completedTiles}/{board.tiles.length} tiles
+              {team.lines.length > 0 && (
+                <>
+                  {' · '}
+                  <span className="text-osrs-gold">
+                    {team.lines.length} bingo
+                    {team.lines.length === 1 ? '' : 's'}
+                  </span>
+                </>
+              )}
+            </Text>
+          </>
+        )}
         {team.pendingSubmissions > 0 && (
           <Text size="1" className="text-gray-500">
             {team.pendingSubmissions} pending
           </Text>
         )}
         {team.memberNames.length > 0 && (
-          <Text size="1" className="line-clamp-2 text-sanguine-bright">
+          <Text
+            size="1"
+            className={`text-sanguine-bright ${preStart ? 'line-clamp-4' : 'line-clamp-2'}`}
+          >
             {team.memberNames.join(', ')}
           </Text>
         )}
@@ -452,26 +589,32 @@ function TeamBoard({
   teams,
   board,
   colorByTeamId,
+  preStart = false,
 }: {
   team: ITeamView;
   teams: ITeamView[];
   board: IBoardView;
   colorByTeamId: Record<string, string>;
+  /** A draft: nobody has a rank or a score yet, and a notice sits above */
+  preStart?: boolean;
 }) {
-  const color = colorByTeamId[team.teamId];
+  const color = colorByTeamId[team.teamId] ?? BINGO_TEAM_COLORS[0];
   const bingoTiers = bingoTierByTile(board.lines, team.lines);
+  const surroundRem = BOARD_SURROUND_REM + (preStart ? START_NOTICE_REM : 0);
 
   return (
     <Box>
       <SectionHeading
         title={team.name}
         summary={
-          <Text size="2" className="text-gray-500">
-            {ordinal(team.rank)} ·{' '}
-            <span className="text-gray-100">{pts(team.points)}</span>
-            {team.linePoints > 0 &&
-              ` (${team.tilePoints} tiles + ${team.linePoints} bingo)`}
-          </Text>
+          preStart ? undefined : (
+            <Text size="2" className="text-gray-500">
+              {ordinal(team.rank)} ·{' '}
+              <span className="text-gray-100">{pts(team.points)}</span>
+              {team.linePoints > 0 &&
+                ` (${team.tilePoints} tiles + ${team.linePoints} bingo)`}
+            </Text>
+          )
         }
       />
       <Box mt="3" className="overflow-x-auto">
@@ -492,7 +635,7 @@ function TeamBoard({
               width: '100%',
               // Square when the window is tall enough. Otherwise the board keeps
               // its width and the rows get shorter, so it all stays on screen.
-              height: `min(100cqw, max(${board.size * BOARD_MIN_ROW_REM}rem, calc(100dvh - ${BOARD_SURROUND_REM}rem)))`,
+              height: `min(100cqw, max(${board.size * BOARD_MIN_ROW_REM}rem, calc(100dvh - ${surroundRem}rem)))`,
               // Only used where the height above is not understood
               aspectRatio: '1',
             }}

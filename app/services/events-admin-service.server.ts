@@ -195,6 +195,8 @@ export const updateBoard = (
 export interface IUpdateRaceSettingsInput {
   /** When the event ends, as an exact instant (ISO); draft or running */
   endDate?: string;
+  /** When a draft is expected to start (ISO), null to clear it; drafts only */
+  plannedStart?: string | null;
   approvalsChannelId?: string;
   announcementsChannelId?: string;
 }
@@ -364,7 +366,7 @@ export const updateBingoBoard = (
     { method: 'PUT', actingUserId, body: input },
   );
 
-/** Update bingo settings: planned length and/or the Discord channels. */
+/** Update bingo settings: the end, a draft's planned start, and/or the Discord channels. */
 export const updateBingoSettings = (
   input: IUpdateRaceSettingsInput,
   actingUserId: string,

@@ -53,6 +53,33 @@ export const localDateTimeInputToIso = (value: string): string => {
   return local.isValid() ? local.toISOString() : '';
 };
 
+/** What a clearable date field posts once its date has been deleted. */
+export const CLEARED_DATE = 'clear';
+
+export type PlannedStartField =
+  | { kind: 'unchanged' }
+  | { kind: 'clear' }
+  | { kind: 'set'; iso: string }
+  | { kind: 'invalid' };
+
+/**
+ * What the optional "Starts" field posted. It posts nothing while untouched,
+ * `CLEARED_DATE` once emptied, and otherwise an instant that has to be ahead.
+ */
+export const parsePlannedStart = (
+  raw: FormDataEntryValue | null,
+  now: number = Date.now(),
+): PlannedStartField => {
+  if (typeof raw !== 'string' || !raw) {
+    return { kind: 'unchanged' };
+  }
+  if (raw === CLEARED_DATE) {
+    return { kind: 'clear' };
+  }
+  const iso = parseEndDate(raw, now);
+  return iso ? { kind: 'set', iso } : { kind: 'invalid' };
+};
+
 /**
  * The end date a form posted: a UTC ISO instant that is still ahead. Null when
  * it is missing, unreadable, or already past.

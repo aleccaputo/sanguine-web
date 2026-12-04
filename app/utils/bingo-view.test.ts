@@ -7,6 +7,7 @@ import {
   latestBingoDrops,
   bingoStars,
   bingoTierFills,
+  startsInLabel,
   withAlpha,
 } from './bingo-view';
 
@@ -193,5 +194,35 @@ describe('bingoLeaderLine', () => {
       }),
     ).toBeNull();
     expect(bingoLeaderLine([], { over: true })).toBeNull();
+  });
+});
+
+describe('startsInLabel', () => {
+  const MINUTE = 60_000;
+  const HOUR = 60 * MINUTE;
+  const DAY = 24 * HOUR;
+
+  it('gives the two largest units', () => {
+    expect(startsInLabel(2 * DAY + 3 * HOUR + 20 * MINUTE)).toBe(
+      'in 2 days 3 hours',
+    );
+    expect(startsInLabel(5 * HOUR + 12 * MINUTE)).toBe('in 5 hours 12 minutes');
+    expect(startsInLabel(12 * MINUTE)).toBe('in 12 minutes');
+  });
+
+  it('drops a unit that is zero and uses the singular for one', () => {
+    expect(startsInLabel(DAY)).toBe('in 1 day');
+    expect(startsInLabel(HOUR)).toBe('in 1 hour');
+    expect(startsInLabel(DAY + HOUR)).toBe('in 1 day 1 hour');
+  });
+
+  it('rounds a part minute up, so it never says "in 0 minutes"', () => {
+    expect(startsInLabel(20_000)).toBe('in 1 minute');
+    expect(startsInLabel(59 * MINUTE + 1)).toBe('in 1 hour');
+  });
+
+  it('is null once the start has arrived', () => {
+    expect(startsInLabel(0)).toBeNull();
+    expect(startsInLabel(-5 * MINUTE)).toBeNull();
   });
 });
