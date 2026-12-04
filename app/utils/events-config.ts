@@ -11,6 +11,7 @@ export const EVENTS_EXCLUDED_DISCORD_IDS = new Set(['189862407340949504']);
  * are appended after the group competitions in this order.
  */
 export const SPECIAL_COMPETITION_IDS = [
+  168864, // Sanguine December Bingo 2026
   144882, // Gotta Boss 'Em All (2026)
   128016, // Sanguine February 2026
   121056, // Star Collectors v2
@@ -19,3 +20,10 @@ export const SPECIAL_COMPETITION_IDS = [
   79514, // Star Bingo
   46594, // RNG Bingo
 ];
+
+/**
+ * The WOM competition that runs alongside the bingo on /bingo, whose event page
+ * the bingo page links to. It belongs to one bingo: replace it (or set it to
+ * null) when the next bingo is set up.
+ */
+export const BINGO_COMPETITION_ID: number | null = 168864; // Sanguine December Bingo 2026

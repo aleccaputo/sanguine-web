@@ -26,6 +26,7 @@ import {
 import { Text, Container, Box, Flex } from '@radix-ui/themes';
 import {
   getCompetitionImageUrl,
+  getFallbackImageUrl,
   getMetricType,
   humanizeMetric,
 } from '~/utils/competition-images';
@@ -54,6 +55,8 @@ interface ParticipantInfo {
   startProgress: number;
   endProgress: number;
   gained: number;
+  /** Gain on each of the competition's metrics, by WOM metric name */
+  gainedByMetric: Record<string, number>;
 }
 
 interface ChartData {
@@ -206,14 +209,20 @@ const toMetricSlug = (bossName: string): string =>
     .replace(/[\s-]+/g, '_')
     .replace(/[^a-z0-9_]/g, '');
 
+// EHB and EHP are earned across all content, so a competition scoring either
+// counts every drop; otherwise a drop counts when its boss is one of the metrics.
+const METRICS_COUNTING_EVERY_DROP = new Set(['ehb', 'ehp']);
+
 const matchesMetric = (
   audit: { bossName?: string | null },
-  metric: string,
-  compMetric: string,
-): boolean =>
-  metric === 'EHB' || metric === 'EHP'
-    ? true
-    : audit.bossName != null && toMetricSlug(audit.bossName) === compMetric;
+  compMetrics: readonly { metric: string }[],
+): boolean => {
+  const bossSlug = audit.bossName != null ? toMetricSlug(audit.bossName) : null;
+  return compMetrics.some(
+    ({ metric }) =>
+      METRICS_COUNTING_EVERY_DROP.has(metric) || metric === bossSlug,
+  );
+};
 
 // Status stays inside the palette: active reads friends-list green, upcoming
 // plain white, completed muted.
@@ -227,13 +236,23 @@ const getEventStatus = (startsAt: string, endsAt: string): EventStatus => {
   return { status: 'Active', color: 'text-green-400' };
 };
 
+// The score columns share one auto-sized track: each is a fixed width, so the
+// separate row grids still line up however many metrics the competition has.
 const leaderboardGridClass =
-  'grid grid-cols-[32px_1fr_88px_72px] items-center gap-2 px-2 md:grid-cols-[40px_1fr_110px_90px] md:gap-3 md:px-3';
+  'grid grid-cols-[32px_1fr_auto_72px] items-center gap-2 px-2 md:grid-cols-[40px_1fr_auto_90px] md:gap-3 md:px-3';
+
+/** The leaderboard column for what the competition ranks on, beside any per-metric ones */
+const TOTAL_COLUMN = 'total';
+
+const scoreFor = (participant: ParticipantInfo, columnKey: string): number =>
+  columnKey === TOTAL_COLUMN
+    ? participant.gained
+    : participant.gainedByMetric[columnKey] ?? 0;
 
 const EventById = () => {
   const data = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [sortBy, setSortBy] = useState<'points' | 'metric'>('points');
+  const [sortBy, setSortBy] = useState('points');
   const [chartTopN, setChartTopN] = useState(10);
   const [hoveredLine, setHoveredLine] = useState<string | null>(null);
 
@@ -245,8 +264,13 @@ const EventById = () => {
     );
   const clearParticipant = () =>
     setSearchParams({}, { preventScrollReset: true });
-  const metric = getMetricType(data.compDetails.metric);
-  const compMetric = data.compDetails.metric;
+  const compMetrics = data.compDetails.metrics;
+  // A multi-metric competition ranks on one score: WOM's weighted total across
+  // its metrics, which is what each participation's `progress` then carries.
+  const isMultiMetric = compMetrics.length > 1;
+  const metric = isMultiMetric
+    ? 'Score'
+    : getMetricType(data.compDetails.metric);
 
   // Build participant map with competition data — main and alt accounts are separate entries
   const participantMap = useMemo(() => {
@@ -269,6 +293,9 @@ const EventById = () => {
     return data.compDetails.participations.reduce((map, participation) => {
       const rsn = participation.player.displayName.toLowerCase().trim();
       const progress = participation.progress;
+      const gainedByMetric = Object.fromEntries(
+        participation.deltas.map(delta => [delta.metric, delta.values.gained]),
+      );
 
       // Try matching as a main account first
       const mainUser = data.sanguineUsers.find(
@@ -285,6 +312,7 @@ const EventById = () => {
           startProgress: progress.start,
           endProgress: progress.end,
           gained: progress.gained,
+          gainedByMetric,
         });
         return map;
       }
@@ -303,6 +331,7 @@ const EventById = () => {
           startProgress: progress.start,
           endProgress: progress.end,
           gained: progress.gained,
+          gainedByMetric,
         });
       }
       return map;
@@ -342,8 +371,7 @@ const EventById = () => {
     const auditByKey = data.auditData
       .filter(
         audit =>
-          audit.destinationDiscordId &&
-          matchesMetric(audit, metric, compMetric),
+          audit.destinationDiscordId && matchesMetric(audit, compMetrics),
       )
       .reduce((map, audit) => {
         const pKey = resolveParticipantKey(
@@ -393,15 +421,14 @@ const EventById = () => {
     });
 
     return { cumulativeData: cumulativeDataArr, useHourly: hourly };
-  }, [data, participantMap, altKeyLookup, metric, compMetric, day]);
+  }, [data, participantMap, altKeyLookup, compMetrics, day]);
 
   // Pre-compute per-participant event points once for spoon stats and leaderboard
   const participantPoints = useMemo(() => {
     return data.auditData
       .filter(
         audit =>
-          audit.destinationDiscordId &&
-          matchesMetric(audit, metric, compMetric),
+          audit.destinationDiscordId && matchesMetric(audit, compMetrics),
       )
       .reduce((map, audit) => {
         const pKey = resolveParticipantKey(
@@ -413,7 +440,7 @@ const EventById = () => {
         if (!pKey) return map;
         return map.set(pKey, (map.get(pKey) ?? 0) + audit.pointsGiven);
       }, new Map<string, number>());
-  }, [data, participantMap, altKeyLookup, metric, compMetric]);
+  }, [data, participantMap, altKeyLookup, compMetrics]);
 
   const chartParticipants = useMemo(() => {
     const finalDay = cumulativeData[cumulativeData.length - 1];
@@ -449,7 +476,7 @@ const EventById = () => {
       .filter(
         a =>
           a.destinationDiscordId &&
-          matchesMetric(a, metric, compMetric) &&
+          matchesMetric(a, compMetrics) &&
           resolveParticipantKey(
             a.destinationDiscordId,
             a.osrsName,
@@ -469,8 +496,7 @@ const EventById = () => {
     selectedParticipantKey,
     data.auditData,
     data.itemDetails,
-    metric,
-    compMetric,
+    compMetrics,
     participantMap,
     altKeyLookup,
   ]);
@@ -523,10 +549,26 @@ const EventById = () => {
         .sort((a, b) =>
           sortBy === 'points'
             ? b.totalPoints - a.totalPoints
-            : b.gained - a.gained,
+            : scoreFor(b, sortBy) - scoreFor(a, sortBy),
         ),
     [participantMap, participantPoints, sortBy],
   );
+
+  // A multi-metric competition shows each metric beside the total it ranks on
+  const metricColumns = isMultiMetric
+    ? compMetrics.map(({ metric: slug }) => ({
+        key: String(slug),
+        label: humanizeMetric(slug),
+      }))
+    : [];
+  const totalColumn = { key: TOTAL_COLUMN, label: metric };
+  const scoreColumns = [...metricColumns, totalColumn];
+  // A phone has room for one score column: the one the board is sorted on
+  const narrowColumnKey = sortBy === 'points' ? TOTAL_COLUMN : sortBy;
+  const scoreColumnClass = (columnKey: string) =>
+    `${isMultiMetric ? 'w-[88px] md:w-20' : 'w-[88px] md:w-[110px]'} text-right ${
+      columnKey === narrowColumnKey ? '' : 'hidden md:block'
+    }`;
 
   const totalEventPoints = [...participantPoints.values()].reduce(
     (sum, points) => sum + points,
@@ -582,12 +624,18 @@ const EventById = () => {
             className="bg-sanguine-red/[0.04] px-3 py-5"
           >
             <img
-              src={getCompetitionImageUrl(compMetric)}
+              src={
+                isMultiMetric
+                  ? getFallbackImageUrl()
+                  : getCompetitionImageUrl(data.compDetails.metric)
+              }
               alt=""
               className="h-14 w-14 object-contain"
             />
-            <Text size="2" className="text-gray-400">
-              {humanizeMetric(compMetric)}
+            <Text size="2" align="center" className="text-gray-400">
+              {compMetrics
+                .map(({ metric }) => humanizeMetric(metric))
+                .join(' + ')}
             </Text>
           </Flex>
           <dl>
@@ -955,10 +1003,11 @@ const EventById = () => {
                 <ChipGroup
                   options={[
                     { key: 'points', label: 'Points' },
-                    { key: 'metric', label: metric },
+                    totalColumn,
+                    ...metricColumns,
                   ]}
                   value={sortBy}
-                  onChange={key => setSortBy(key as 'points' | 'metric')}
+                  onChange={setSortBy}
                 />
               </Box>
 
@@ -968,7 +1017,17 @@ const EventById = () => {
                 >
                   <span className="text-right">#</span>
                   <span>Member</span>
-                  <span className="text-right">{metric}</span>
+                  <div className="flex gap-2 md:gap-3">
+                    {scoreColumns.map(column => (
+                      <span
+                        key={column.key}
+                        title={column.label}
+                        className={`truncate ${scoreColumnClass(column.key)}`}
+                      >
+                        {column.label}
+                      </span>
+                    ))}
+                  </div>
                   <span className="text-right">Points</span>
                 </div>
                 {leaderboardRows.map((participant, index) => (
@@ -1000,13 +1059,24 @@ const EventById = () => {
                     >
                       {participant.nickname}
                     </Text>
-                    <Text
-                      as="div"
-                      size="2"
-                      className="text-right tabular-nums text-gray-200"
-                    >
-                      {participant.gained.toLocaleString('en-US')}
-                    </Text>
+                    <div className="flex gap-2 md:gap-3">
+                      {scoreColumns.map(column => (
+                        <Text
+                          key={column.key}
+                          as="div"
+                          size="2"
+                          className={`tabular-nums ${
+                            column.key === TOTAL_COLUMN
+                              ? 'text-gray-200'
+                              : 'text-gray-400'
+                          } ${scoreColumnClass(column.key)}`}
+                        >
+                          {scoreFor(participant, column.key).toLocaleString(
+                            'en-US',
+                          )}
+                        </Text>
+                      ))}
+                    </div>
                     <Text
                       as="div"
                       className={`text-right ${
