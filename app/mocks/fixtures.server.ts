@@ -100,6 +100,9 @@ const userByDiscordId = new Map(MOCK_USERS.map(u => [u.discordId, u]));
 export const findMockUser = (discordId: string) =>
   userByDiscordId.get(discordId);
 
+// Most of the roster plays the bingo's competition; the rest sit it out
+const BINGO_COMPETITION_PLAYER_COUNT = 26;
+
 export type MockDrop = {
   id: string;
   v: number;
@@ -200,7 +203,54 @@ const buildSkipPurchases = (): MockDrop[] =>
     ),
   );
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// The bingo's own WOM competition, as it looks a few days in: a team competition outside the
+// clan group that scores three metrics as one total. It gets its own run of drops below, so
+// the multi-metric event page has a chart, spoons and a leaderboard to show.
+export const MOCK_BINGO_COMPETITION: MockCompetition = {
+  id: 168864,
+  title: 'Sanguine December Bingo 2026',
+  metric: 'brutus',
+  metrics: ['brutus', 'ehp', 'ehb'].map(metric => ({
+    weight: 1,
+    metric,
+    createdAt: new Date(Date.now() - 7 * DAY_MS),
+  })),
+  type: 'team',
+  startsAt: new Date(Date.now() - 6 * DAY_MS),
+  endsAt: new Date(Date.now() + 3 * DAY_MS),
+  groupId: null,
+  score: 160,
+  createdAt: new Date(Date.now() - 7 * DAY_MS),
+  updatedAt: new Date(),
+  participantCount: BINGO_COMPETITION_PLAYER_COUNT,
+};
+
+const buildBingoCompetitionDrops = (): MockDrop[] =>
+  Array.from(
+    { length: 140 },
+    (): MockDrop => ({
+      id: faker.string.hexadecimal({ length: 24, casing: 'lower' }).slice(2),
+      v: 0,
+      createdAt: faker.date
+        .between({ from: MOCK_BINGO_COMPETITION.startsAt, to: new Date() })
+        .toISOString(),
+      destinationDiscordId: faker.helpers.arrayElement(MOCK_USERS).discordId,
+      sourceDiscordId: faker.string.numeric(18),
+      messageId: faker.string.numeric(18),
+      pointsGiven: faker.number.int({ min: 1, max: 100 }),
+      type: 'AUTOMATED',
+      itemId: faker.number.int({ min: 1, max: 30000 }),
+      bossName: faker.helpers
+        .arrayElement([...BOSSES, ...RAIDS])
+        .replace(/_/g, ' '),
+      osrsName: null,
+    }),
+  ).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
 export const MOCK_DROPS: MockDrop[] = [
+  ...buildBingoCompetitionDrops(),
   ...buildDrops(),
   ...buildClanAudits(),
   ...buildSkipPurchases(),
@@ -609,10 +659,12 @@ export type MockCompetition = {
   id: number;
   title: string;
   metric: string;
+  metrics: { weight: number; metric: string; createdAt: Date }[];
   type: string;
   startsAt: Date;
   endsAt: Date;
-  groupId: number;
+  /** Null for a competition outside the clan's WOM group */
+  groupId: number | null;
   score: number;
   createdAt: Date;
   updatedAt: Date;
@@ -628,10 +680,12 @@ const buildCompetitions = (): MockCompetition[] => {
     const endsAt = new Date(startsAt);
     endsAt.setDate(startsAt.getDate() + faker.number.int({ min: 3, max: 14 }));
     const allMetrics = [...BOSSES, ...RAIDS, ...SKILLS, 'ehb', 'ehp'];
+    const metric = faker.helpers.arrayElement(allMetrics);
     return {
       id: 100000 + i,
       title: faker.lorem.words({ min: 2, max: 4 }),
-      metric: faker.helpers.arrayElement(allMetrics),
+      metric,
+      metrics: [{ weight: 1, metric, createdAt: new Date(startsAt) }],
       type: 'classic',
       startsAt,
       endsAt,
@@ -646,7 +700,83 @@ const buildCompetitions = (): MockCompetition[] => {
 
 export const MOCK_COMPETITIONS: MockCompetition[] = buildCompetitions();
 
+const buildCompetitionPlayer = (user: MockUser, idx: number) => ({
+  id: idx + 1,
+  username: user.nickname.toLowerCase(),
+  displayName: user.nickname,
+  type: 'regular',
+  build: 'main',
+  status: 'active',
+  country: null,
+  patron: false,
+  ehp: 0,
+  ehb: 0,
+  ttm: 0,
+  tt200m: 0,
+  registeredAt: new Date(user.joined),
+  updatedAt: new Date(),
+  lastChangedAt: new Date(),
+  lastImportedAt: new Date(),
+});
+
+const NO_LEVELS = { start: -1, end: -1, gained: 0 };
+
+const buildMetricDelta = (metric: string, start: number, gained: number) => ({
+  metric,
+  values: { start, end: start + gained, gained },
+  levels: NO_LEVELS,
+});
+
+// WOM lists a multi-metric competition's weighted total first, then each metric, and
+// `progress` repeats that first delta.
+const buildBingoCompetitionDetail = () => {
+  const participations = MOCK_USERS.slice(
+    0,
+    BINGO_COMPETITION_PLAYER_COUNT,
+  ).map((user, idx) => {
+    const metricDeltas = [
+      buildMetricDelta(
+        'brutus',
+        faker.number.int({ min: 0, max: 400 }),
+        faker.number.int({ min: 0, max: 60 }),
+      ),
+      buildMetricDelta(
+        'ehp',
+        faker.number.float({ min: 200, max: 3000, fractionDigits: 5 }),
+        faker.number.float({ min: 0, max: 30, fractionDigits: 5 }),
+      ),
+      buildMetricDelta(
+        'ehb',
+        faker.number.float({ min: 100, max: 2500, fractionDigits: 5 }),
+        faker.number.float({ min: 0, max: 45, fractionDigits: 5 }),
+      ),
+    ];
+    const total = buildMetricDelta(
+      'total',
+      metricDeltas.reduce((sum, delta) => sum + delta.values.start, 0),
+      metricDeltas.reduce((sum, delta) => sum + delta.values.gained, 0),
+    );
+    return {
+      playerId: idx + 1,
+      competitionId: MOCK_BINGO_COMPETITION.id,
+      teamName: idx % 2 === 0 ? 'Team Bork' : 'Team Smork',
+      createdAt: MOCK_BINGO_COMPETITION.createdAt,
+      updatedAt: MOCK_BINGO_COMPETITION.updatedAt,
+      player: buildCompetitionPlayer(user, idx),
+      deltas: [total, ...metricDeltas],
+      progress: total.values,
+      levels: total.levels,
+    };
+  });
+  return { ...MOCK_BINGO_COMPETITION, participations };
+};
+
+const MOCK_BINGO_COMPETITION_DETAIL = buildBingoCompetitionDetail();
+
 export const buildCompetitionDetail = (id: number) => {
+  if (id === MOCK_BINGO_COMPETITION.id) {
+    return MOCK_BINGO_COMPETITION_DETAIL;
+  }
   const found = MOCK_COMPETITIONS.find(c => c.id === id);
   const base =
     found ??
@@ -670,24 +800,8 @@ export const buildCompetitionDetail = (id: number) => {
       teamName: null,
       createdAt: base.startsAt,
       updatedAt: base.endsAt,
-      player: {
-        id: idx + 1,
-        username: user.nickname.toLowerCase(),
-        displayName: user.nickname,
-        type: 'regular',
-        build: 'main',
-        status: 'active',
-        country: null,
-        patron: false,
-        ehp: 0,
-        ehb: 0,
-        ttm: 0,
-        tt200m: 0,
-        registeredAt: new Date(user.joined),
-        updatedAt: new Date(),
-        lastChangedAt: new Date(),
-        lastImportedAt: new Date(),
-      },
+      player: buildCompetitionPlayer(user, idx),
+      deltas: [buildMetricDelta(base.metric, start, gained)],
       progress: { start, end: start + gained, gained },
       levels: { start: 0, end: 0, gained: 0 },
     };

@@ -1,5 +1,5 @@
 import { json, MetaFunction } from '@remix-run/node';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Link,
   ShouldRevalidateFunction,
@@ -43,6 +43,7 @@ import {
 } from '~/utils/bingo-view';
 import dayjs, { useHydrated, useLocalDayjs } from '~/utils/dayjs';
 import { pageMeta } from '~/utils/seo';
+import { BINGO_COMPETITION_ID } from '~/utils/events-config';
 
 export const meta: MetaFunction = ({ location }) =>
   pageMeta({
@@ -380,21 +381,41 @@ function BingoBoards({
   return (
     // Same width as the tile race page
     <Box className="mx-auto w-full max-w-[1500px] px-4 pb-6 pt-3 sm:px-6">
-      <PageHeader title={event.name} iconSrc="/sanguine_icon_small.png">
-        <span className="text-gray-100">{teams.length}</span> team
-        {teams.length === 1 ? '' : 's'} ·{' '}
-        <span className="text-gray-100">
-          {board.size}x{board.size}
+      <PageHeader
+        title={event.name}
+        iconSrc="/sanguine_icon_small.png"
+        action={
+          BINGO_COMPETITION_ID !== null && (
+            <Link
+              to={`/events/${BINGO_COMPETITION_ID}`}
+              className="rounded-sm border border-osrs-gold/50 bg-gray-900 px-3 py-1.5 text-base text-osrs-gold transition-colors hover:border-osrs-gold hover:bg-osrs-gold/10"
+            >
+              Competition standings →
+            </Link>
+          )
+        }
+      >
+        <span className="flex flex-wrap gap-x-8 gap-y-1">
+          <HeaderFact label="Teams">{teams.length}</HeaderFact>
+          <HeaderFact label="Board">
+            {board.size}x{board.size}
+          </HeaderFact>
+          {board.lineBonuses.length > 0 && (
+            <HeaderFact
+              label="Full line bonus"
+              hint={
+                board.lineBonuses.length > 1
+                  ? `at tier ${board.lineBonuses.map((_, i) => i + 1).join(' / ')}`
+                  : undefined
+              }
+            >
+              <span className="text-osrs-gold">
+                {board.lineBonuses.map(bonus => `+${bonus}`).join(' / ')} pts
+              </span>
+            </HeaderFact>
+          )}
+          {leaderLine && <span className="text-gray-100">{leaderLine}</span>}
         </span>
-        {board.lineBonuses.length > 0 && (
-          <>
-            {' · bingo '}
-            <span className="text-osrs-gold">
-              +{board.lineBonuses.join('/')}
-            </span>
-          </>
-        )}
-        {leaderLine && ` · ${leaderLine}`}
       </PageHeader>
 
       {isDraft && <StartNotice event={event} />}
@@ -528,6 +549,26 @@ function BingoBoards({
         </Flex>
       )}
     </Box>
+  );
+}
+
+/** One labelled figure in the page header's summary line. */
+function HeaderFact({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  /** Qualifies the figure, after it */
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <span className="whitespace-nowrap">
+      <span className="text-gray-500">{label}</span>{' '}
+      <span className="text-gray-100">{children}</span>
+      {hint && <span className="text-gray-500"> {hint}</span>}
+    </span>
   );
 }
 
