@@ -413,9 +413,12 @@ export function AddTeamForm({
 export function DangerZone({
   noun,
   errors,
+  pendingSubmissions = 0,
 }: {
   noun: string;
   errors?: string[] | null;
+  /** Submissions still awaiting approval: ending closes the door on them */
+  pendingSubmissions?: number;
 }) {
   const pendingIntent = usePendingIntent();
   const submitting = pendingIntent !== null;
@@ -426,7 +429,11 @@ export function DangerZone({
         <Form
           method="post"
           onSubmit={e => {
-            if (!confirm(`End the ${noun} and post final standings?`))
+            const pending =
+              pendingSubmissions > 0
+                ? `${pendingSubmissions} submission${pendingSubmissions === 1 ? ' is' : 's are'} still awaiting approval and can no longer be approved once the ${noun} ends. `
+                : '';
+            if (!confirm(`${pending}End the ${noun} and post final standings?`))
               e.preventDefault();
           }}
         >
