@@ -41,7 +41,15 @@ import { Infobox, InfoboxBand, InfoboxRow } from '~/components/Infobox';
 import { SectionHeading, SubsectionHeading } from '~/components/SectionHeading';
 import { rankBadge } from '~/components/PbTeam';
 import { buildAltsByDiscordId } from '~/utils/account-matching';
-import { EVENTS_EXCLUDED_DISCORD_IDS } from '~/utils/events-config';
+import {
+  COMPETITION_SCORE_OVERRIDES,
+  EVENTS_EXCLUDED_DISCORD_IDS,
+} from '~/utils/events-config';
+import {
+  competitionScore,
+  describeScore,
+  metricsBesideScore,
+} from '~/utils/competition-score';
 import { proseLinkClass, zebraRowClass } from '~/utils/styles';
 import { LocalDate } from '~/components/LocalDate';
 import { pageMeta } from '~/utils/seo';
@@ -266,10 +274,14 @@ const EventById = () => {
     setSearchParams({}, { preventScrollReset: true });
   const compMetrics = data.compDetails.metrics;
   // A multi-metric competition ranks on one score: WOM's weighted total across
-  // its metrics, which is what each participation's `progress` then carries.
+  // its metrics, which is what each participation's `progress` then carries,
+  // unless the competition names the metrics its total is made of instead.
   const isMultiMetric = compMetrics.length > 1;
+  const scoreOverride = isMultiMetric
+    ? COMPETITION_SCORE_OVERRIDES[data.compDetails.id]
+    : undefined;
   const metric = isMultiMetric
-    ? 'Score'
+    ? scoreOverride?.label ?? 'Score'
     : getMetricType(data.compDetails.metric);
 
   // Build participant map with competition data — main and alt accounts are separate entries
@@ -311,7 +323,11 @@ const EventById = () => {
           isAlt: false,
           startProgress: progress.start,
           endProgress: progress.end,
-          gained: progress.gained,
+          gained: competitionScore(
+            progress.gained,
+            gainedByMetric,
+            scoreOverride,
+          ),
           gainedByMetric,
         });
         return map;
@@ -330,13 +346,17 @@ const EventById = () => {
           isAlt: true,
           startProgress: progress.start,
           endProgress: progress.end,
-          gained: progress.gained,
+          gained: competitionScore(
+            progress.gained,
+            gainedByMetric,
+            scoreOverride,
+          ),
           gainedByMetric,
         });
       }
       return map;
     }, new Map<string, ParticipantInfo>());
-  }, [data]);
+  }, [data, scoreOverride]);
 
   // Reverse lookup: "discordId:altNameLower" -> participantKey for O(1) audit routing
   const altKeyLookup = useMemo(
@@ -556,13 +576,17 @@ const EventById = () => {
 
   // A multi-metric competition shows each metric beside the total it ranks on
   const metricColumns = isMultiMetric
-    ? compMetrics.map(({ metric: slug }) => ({
-        key: String(slug),
+    ? metricsBesideScore(compMetrics, scoreOverride).map(slug => ({
+        key: slug,
         label: humanizeMetric(slug),
       }))
     : [];
   const totalColumn = { key: TOTAL_COLUMN, label: metric };
   const scoreColumns = [...metricColumns, totalColumn];
+  // Says what an overridden total is made of, and what sits beside it uncounted
+  const scoreNote = scoreOverride
+    ? describeScore(compMetrics, scoreOverride)
+    : null;
   // A phone has room for one score column: the one the board is sorted on
   const narrowColumnKey = sortBy === 'points' ? TOTAL_COLUMN : sortBy;
   const scoreColumnClass = (columnKey: string) =>
@@ -1009,6 +1033,11 @@ const EventById = () => {
                   value={sortBy}
                   onChange={setSortBy}
                 />
+                {scoreNote && (
+                  <Text as="p" size="1" mt="2" className="text-gray-500">
+                    {scoreNote}
+                  </Text>
+                )}
               </Box>
 
               <Box mt="2">
