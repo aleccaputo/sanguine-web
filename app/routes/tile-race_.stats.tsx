@@ -1,4 +1,4 @@
-import { Fragment, MouseEventHandler, useState } from 'react';
+import { Fragment, useState } from 'react';
 import { json, MetaFunction } from '@remix-run/node';
 import { Link, useLoaderData, useNavigate } from '@remix-run/react';
 import { Box, Container, Flex, Table, Text } from '@radix-ui/themes';
@@ -14,6 +14,7 @@ import {
   SortConfig,
 } from '~/components/SortableHeaderCell';
 import { TeamToken } from '~/components/TeamToken';
+import { MemberName, TaskArt } from '~/components/StatsParts';
 import { assignTeamColors, godSymbolSrc } from '~/utils/tile-race-teams';
 import { proseLinkClass, zebraStripeClass } from '~/utils/styles';
 import { getTileImageUrl } from '~/utils/tile-race-images';
@@ -29,6 +30,11 @@ import {
   UNKNOWN_MEMBER_KEY,
 } from '~/utils/tile-race-stats';
 import { pageMeta } from '~/utils/seo';
+import {
+  formatUtcDate as formatDate,
+  formatUtcDateRange as formatDateRange,
+  plural,
+} from '~/utils/stats-format';
 
 export const meta: MetaFunction = ({ location }) =>
   pageMeta({
@@ -101,75 +107,6 @@ interface ITaskView {
   imageUrl: string | null;
   quantity: number;
   tier: number | null;
-}
-
-// UTC pinned so the server render and every viewer's hydration agree on the date.
-const formatDate = (iso: string | null): string =>
-  iso
-    ? new Date(iso).toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        timeZone: 'UTC',
-      })
-    : '';
-
-const formatDateRange = (start: string, end: string): string =>
-  `${formatDate(start)} to ${new Date(end).toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })}`;
-
-const plural = (count: number, noun: string): string =>
-  `${noun}${count === 1 ? '' : 's'}`;
-
-/** 24px task artwork beside a task name; unmounts if the guessed wiki image 404s. */
-function TaskArt({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) {
-    return null;
-  }
-  return (
-    <img
-      src={src}
-      alt=""
-      aria-hidden
-      width={24}
-      height={24}
-      loading="lazy"
-      onError={() => setFailed(true)}
-      className="h-6 w-6 shrink-0 object-contain [image-rendering:pixelated]"
-    />
-  );
-}
-
-/** A submitter's name: red and linked when the clan records know them, else gray. */
-function MemberName({
-  memberId,
-  memberName,
-  onClick,
-}: {
-  memberId: string | null;
-  memberName: string | null;
-  onClick?: MouseEventHandler<HTMLAnchorElement>;
-}) {
-  if (memberId && memberName) {
-    return (
-      <Link
-        to={`/users/${memberId}`}
-        className={`text-sm ${proseLinkClass}`}
-        onClick={onClick}
-      >
-        {memberName}
-      </Link>
-    );
-  }
-  return (
-    <Text size="2" className="text-gray-500">
-      {memberName ?? 'Unknown'}
-    </Text>
-  );
 }
 
 export default function TileRaceStats() {

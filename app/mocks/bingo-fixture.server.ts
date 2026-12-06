@@ -41,6 +41,8 @@ const tileSeeds: TileSeed[] = [
   { name: 'Any GWD unique', drops: ['Bandos tassets'], tiers: [[1, 3]] },
   {
     name: 'KBD heads',
+    // One item typed three ways, as a free-text field gets it
+    drops: ['Kbd heads', 'KBD heads', 'kbd head'],
     tiers: [
       [2, 1],
       [5, 2],
@@ -55,6 +57,8 @@ const tileSeeds: TileSeed[] = [
   },
   {
     name: 'Barrows uniques',
+    // The real name, and the same item with a comment typed after it
+    drops: ["Dharok's greataxe", 'dharoks greataxe finally!!'],
     tiers: [
       [2, 1],
       [5, 3],
@@ -72,6 +76,8 @@ const tileSeeds: TileSeed[] = [
   },
   {
     name: 'Zulrah uniques',
+    // Shorthand for the only item on the tile it could be
+    drops: ['Tanzanite fang', 'fang'],
     tiers: [
       [1, 2],
       [2, 4],

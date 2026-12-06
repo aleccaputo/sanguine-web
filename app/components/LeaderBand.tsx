@@ -39,11 +39,13 @@ export function LeaderBand({ boards }: ILeaderBandProps) {
         {boards.map((board, boardIndex) => (
           <div
             key={board.key}
-            className={
+            // Every board but the last keeps its values clear of the next
+            // board's dividing rule
+            className={`pb-2 ${
               boardIndex > 0
-                ? 'border-t border-gray-800 pb-2 sm:border-l sm:border-t-0 sm:pl-5'
-                : 'pb-2 sm:pr-5'
-            }
+                ? 'border-t border-gray-800 sm:border-l sm:border-t-0 sm:pl-5'
+                : ''
+            } ${boardIndex < boards.length - 1 ? 'sm:pr-5' : ''}`}
           >
             <Text as="p" size="2" className="pt-2 text-gray-500">
               {board.title}
@@ -70,7 +72,9 @@ export function LeaderBand({ boards }: ILeaderBandProps) {
                     alt={entry.iconAlt}
                     width={22}
                     height={22}
-                    className="shrink-0 [image-rendering:pixelated]"
+                    // The height attribute alone loses to the stylesheet's
+                    // `height: auto`, so a tall icon would outgrow its row
+                    className="h-[22px] w-[22px] shrink-0 object-contain [image-rendering:pixelated]"
                   />
                   <Text
                     as="div"

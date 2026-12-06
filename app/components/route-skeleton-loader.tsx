@@ -100,7 +100,8 @@ function RouteSkeletonLoader() {
     }
 
     // Public tile race page
-    if (targetPath === '/tile-race/stats') {
+    // The bingo stats page has the same shape: a leader band over tables
+    if (targetPath === '/tile-race/stats' || targetPath === '/bingo/stats') {
       return <TileRaceStatsSkeleton />;
     }
 

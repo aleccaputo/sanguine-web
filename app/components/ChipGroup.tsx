@@ -40,7 +40,9 @@ export function ChipGroup({ options, value, onChange }: IChipGroupProps) {
                 alt={option.iconAlt ?? ''}
                 width={16}
                 height={16}
-                className="shrink-0 [image-rendering:pixelated]"
+                // Sized in CSS too: `height: auto` would let a tall icon
+                // stretch its chip
+                className="h-4 w-4 shrink-0 object-contain [image-rendering:pixelated]"
               />
             )}
             {option.label}

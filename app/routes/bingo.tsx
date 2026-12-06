@@ -1,5 +1,5 @@
 import { json, MetaFunction } from '@remix-run/node';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Link,
   ShouldRevalidateFunction,
@@ -24,10 +24,11 @@ import { getMemberNameMap } from '~/services/member-names.server';
 import { PageHeader } from '~/components/PageHeader';
 import { SectionHeading } from '~/components/SectionHeading';
 import { EmptyState } from '~/components/EmptyState';
+import { HeaderFact } from '~/components/HeaderFact';
 import { LegacyBingoPage } from '~/components/LegacyBingoPage';
 import { TileArt } from '~/components/TileArt';
 import { TeamToken } from '~/components/TeamToken';
-import { zebraStripeClass } from '~/utils/styles';
+import { headerActionClass, zebraStripeClass } from '~/utils/styles';
 import { assignTeamColors, BINGO_TEAM_COLORS } from '~/utils/tile-race-teams';
 import { getTileImageUrl } from '~/utils/tile-race-images';
 import {
@@ -244,8 +245,9 @@ function BingoUnavailable() {
         The board is taking a moment to load
       </PageHeader>
       <EmptyState>
-        The bingo board could not be loaded just now. Nothing is lost: scores and
-        submissions are safe. This page retries on its own every few seconds.
+        The bingo board could not be loaded just now. Nothing is lost: scores
+        and submissions are safe. This page retries on its own every few
+        seconds.
       </EmptyState>
     </Box>
   );
@@ -385,12 +387,21 @@ function BingoBoards({
         title={event.name}
         iconSrc="/sanguine_icon_small.png"
         action={
-          BINGO_COMPETITION_ID !== null && (
-            <Link
-              to={`/events/${BINGO_COMPETITION_ID}`}
-              className="rounded-sm border border-osrs-gold/50 bg-gray-900 px-3 py-1.5 text-base text-osrs-gold transition-colors hover:border-osrs-gold hover:bg-osrs-gold/10"
-            >
-              Competition standings →
+          // Once the bingo is running the stats page is where to follow it,
+          // and it links on to the competition. A draft has nothing to tally
+          // yet, so it still points straight at the competition.
+          isDraft ? (
+            BINGO_COMPETITION_ID !== null && (
+              <Link
+                to={`/events/${BINGO_COMPETITION_ID}`}
+                className={headerActionClass}
+              >
+                Competition standings →
+              </Link>
+            )
+          ) : (
+            <Link to="/bingo/stats" className={headerActionClass}>
+              Stats →
             </Link>
           )
         }
@@ -549,26 +560,6 @@ function BingoBoards({
         </Flex>
       )}
     </Box>
-  );
-}
-
-/** One labelled figure in the page header's summary line. */
-function HeaderFact({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  /** Qualifies the figure, after it */
-  hint?: string;
-  children: ReactNode;
-}) {
-  return (
-    <span className="whitespace-nowrap">
-      <span className="text-gray-500">{label}</span>{' '}
-      <span className="text-gray-100">{children}</span>
-      {hint && <span className="text-gray-500"> {hint}</span>}
-    </span>
   );
 }
 

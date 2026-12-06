@@ -29,6 +29,24 @@ export const findItemIdsByNames = async (
     names.map((name, index) => [name.toLocaleLowerCase(), [900000 + index]]),
   );
 
+// Real names for what the bingo fixture's drops claim to be, plus near
+// neighbours a free-text item must not be folded into
+export const getItemNames = async (): Promise<string[]> => [
+  'Crystal armour seed',
+  'Crystal weapon seed',
+  'Enhanced crystal weapon seed',
+  'Bandos tassets',
+  'Bandos chestplate',
+  "Vorkath's head",
+  'Kbd heads',
+  'Abyssal whip',
+  'Dragon warhammer',
+  'Twisted bow',
+  "Dharok's greataxe",
+  'Tanzanite fang',
+  'Magic fang',
+];
+
 const itemCache = new Map<number, OSRSItem>();
 
 export const fetchOSRSItem = async (

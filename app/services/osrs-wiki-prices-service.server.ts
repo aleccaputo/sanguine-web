@@ -211,6 +211,24 @@ export async function findItemIdsByNames(
 }
 
 /**
+ * Every item name the site knows (tradeable mapping + untradeables), for
+ * telling a real item's name from shorthand or a typo in free text. Empty
+ * when the wiki mapping can't be had: half a list would pass for a whole one
+ * and vouch for nothing tradeable.
+ */
+export async function getItemNames(): Promise<string[]> {
+  const mapping = await fetchAllMapping().catch(() => null);
+  if (!mapping) return [];
+  return [
+    ...Object.values(mapping).map(item => item.name),
+    // Id 0 is the generic "pet" fallback, not an item
+    ...Object.entries(untradeableItems)
+      .filter(([id]) => Number(id) !== 0)
+      .map(([, name]) => name.charAt(0).toUpperCase() + name.slice(1)),
+  ];
+}
+
+/**
  * Searches item names (tradeable mapping + untradeables) for the admin image
  * picker. Every query token must appear in the name; prefix matches rank first.
  */
