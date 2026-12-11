@@ -1,5 +1,5 @@
-import { json, MetaFunction } from '@remix-run/node';
-import { useLoaderData } from '@remix-run/react';
+import { MetaFunction, useLoaderData } from 'react-router';
+
 import { Box, Container, Flex, Table, Text } from '@radix-ui/themes';
 import { useMemo, useState } from 'react';
 import { getAllPersonalBests } from '~/data/personal-bests';
@@ -56,7 +56,7 @@ export async function loader() {
     categoryCount: categories.length,
   };
 
-  return json({ bossLeaderboards, nameByDiscordId, bossImageByName, summary });
+  return { bossLeaderboards, nameByDiscordId, bossImageByName, summary };
 }
 
 export default function PersonalBests() {

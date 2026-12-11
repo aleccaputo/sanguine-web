@@ -24,7 +24,7 @@ const RAW_DISCORD_ID = /^\d{5,25}$/;
  * Typeahead multi-select over the clan roster: type a nickname, pick from the
  * dropdown, selections collect as removable chips. Pasting a raw Discord id is
  * the escape hatch for people missing from the roster. Submits ids via a hidden
- * input so plain Remix form posts work.
+ * input so plain router form posts work.
  */
 export function MemberPicker({
   members,

@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
-import { json, MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData, useNavigate } from '@remix-run/react';
+import { MetaFunction, Link, useLoaderData, useNavigate } from 'react-router';
+
 import { Box, Container, Flex, Table, Text } from '@radix-ui/themes';
 import { getCurrentTileRace } from '~/services/tile-race-service.server';
 import { getLatestAdminRace } from '~/services/events-admin-service.server';
@@ -52,7 +52,7 @@ export async function loader() {
   const adminRace = await getLatestAdminRace().catch(() => null);
   const race = adminRace ?? (await getCurrentTileRace().catch(() => null));
   if (!race || race.event.status === 'DRAFT') {
-    return json({ stats: null });
+    return { stats: null };
   }
   const rawDrops = race.standings.flatMap(standing =>
     dropsForStanding(standing).map(drop => ({
@@ -74,7 +74,7 @@ export async function loader() {
         : null,
     }),
   );
-  return json({
+  return {
     stats: {
       event: race.event,
       tiered: race.board.mode === 'TIERED',
@@ -96,7 +96,7 @@ export async function loader() {
       })),
       drops,
     },
-  });
+  };
 }
 
 type SortKey = 'name' | 'team' | 'drops' | 'latest';

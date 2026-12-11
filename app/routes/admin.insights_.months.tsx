@@ -1,4 +1,4 @@
-import { json, LoaderFunctionArgs } from '@remix-run/node';
+import { LoaderFunctionArgs } from 'react-router';
 import { requireModerator } from '~/services/auth.server';
 import {
   getInGameMonths,
@@ -13,5 +13,5 @@ export const INSIGHTS_MONTHS = 6;
 // { ok: false } for the section to show a retry.
 export async function loader({ request }: LoaderFunctionArgs) {
   await requireModerator(request);
-  return json(await womOutcome(() => getInGameMonths(INSIGHTS_MONTHS)));
+  return await womOutcome(() => getInGameMonths(INSIGHTS_MONTHS));
 }

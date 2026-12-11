@@ -1,4 +1,4 @@
-import { json, LoaderFunctionArgs } from '@remix-run/node';
+import { LoaderFunctionArgs } from 'react-router';
 import { requireModerator } from '~/services/auth.server';
 import {
   getSkillingOnly,
@@ -14,5 +14,5 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const days = parsePvmPeriodDays(
     new URL(request.url).searchParams.get('days'),
   );
-  return json(await womOutcome(() => getSkillingOnly(days)));
+  return await womOutcome(() => getSkillingOnly(days));
 }

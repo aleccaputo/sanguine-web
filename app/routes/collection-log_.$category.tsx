@@ -1,5 +1,12 @@
-import { json, LoaderFunctionArgs, MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData, useNavigate } from '@remix-run/react';
+import {
+  LoaderFunctionArgs,
+  MetaFunction,
+  Link,
+  useLoaderData,
+  useNavigate,
+  data as routeData,
+} from 'react-router';
+
 import { Box, Container, Flex, Text } from '@radix-ui/themes';
 import { getRsnMemberBridge } from '~/services/member-lookup.server';
 import {
@@ -47,10 +54,10 @@ export async function loader({ params }: LoaderFunctionArgs) {
   // This page is nothing without the log and the category map — degrade to the
   // header + empty state rather than a 500 when Temple is unreachable.
   if (groupClog === null || clogCategories === null) {
-    return json({
+    return {
       available: false as const,
       categoryName: formatCategoryName(categoryKey),
-    });
+    };
   }
 
   const groupEntries = Object.entries(CATEGORY_GROUP_LABELS) as [
@@ -104,7 +111,7 @@ export async function loader({ params }: LoaderFunctionArgs) {
   );
   const clanOwnedCount = items.filter(item => item.owners > 0).length;
 
-  return json(
+  return routeData(
     {
       available: true as const,
       categoryName,

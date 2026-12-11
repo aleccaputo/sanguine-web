@@ -1,12 +1,12 @@
-# Welcome to Remix + Vite!
+# sanguine-web
 
-📖 See the [Remix docs](https://remix.run/docs) and the
-[Remix Vite docs](https://remix.run/docs/en/main/future/vite) for details on
-supported features.
+React Router 7 (framework mode) + Vite. See the
+[React Router docs](https://reactrouter.com/home) for details on supported
+features.
 
 ## Development
 
-Run the Express server with Vite dev middleware:
+Run the Vite dev server:
 
 ```shellscript
 npm run dev

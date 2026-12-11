@@ -1,12 +1,14 @@
-import { json, LoaderFunctionArgs, MetaFunction } from '@remix-run/node';
 import {
+  LoaderFunctionArgs,
+  MetaFunction,
   isRouteErrorResponse,
   Link,
   useFetcher,
   useLoaderData,
   useRouteError,
   useSearchParams,
-} from '@remix-run/react';
+} from 'react-router';
+
 import {
   Box,
   Flex,
@@ -186,7 +188,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     windowStart,
     now,
   );
-  return json({
+  return {
     days,
     rosterSize: users.length,
     names: Object.fromEntries(
@@ -214,7 +216,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     series: monthlyEngagementSeries(events, MONTHS_SHOWN, now),
     bounties,
     inactivity,
-  });
+  };
 }
 
 /** Anchors the overview bars jump to. Sections carry scroll-mt-20 to clear the sticky nav. */

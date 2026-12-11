@@ -1,12 +1,18 @@
-import { json, LoaderFunctionArgs, MetaFunction, redirect } from '@remix-run/node';
-import { Form, useLoaderData } from '@remix-run/react';
+import {
+  data,
+  Form,
+  type LoaderFunctionArgs,
+  type MetaFunction,
+  redirect,
+  useLoaderData,
+} from 'react-router';
+
 import { Container, Text } from '@radix-ui/themes';
 import { Button } from '~/components/button';
 import {
-  authenticator,
+  consumeLoginError,
   getSessionUser,
   NOT_STAFF_MESSAGE,
-  sessionStorage,
 } from '~/services/auth.server';
 import { PageHeader } from '~/components/PageHeader';
 
@@ -17,24 +23,18 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (user?.isStaff) {
     throw redirect('/admin');
   }
-  // remix-auth flashes the failure reason into the session on failureRedirect —
-  // surface it instead of silently looping back to the sign-in button. Non-staff
-  // logins throw the NOT_STAFF_MESSAGE sentinel (no session is minted for them),
-  // which renders as the denied copy rather than a generic OAuth failure.
-  const session = await sessionStorage.getSession(request.headers.get('Cookie'));
-  const flashed = session.get(authenticator.sessionErrorKey) as
-    | { message?: string }
-    | undefined;
+  // A failed login flashes its reason into the session; surface it instead of
+  // silently looping back to the sign-in button. Non-staff logins throw the
+  // NOT_STAFF_MESSAGE sentinel (no session is minted for them), which renders as
+  // the denied copy rather than a generic OAuth failure.
+  const { authError: flashed, setCookie } = await consumeLoginError(request);
   const denied =
     new URL(request.url).searchParams.has('denied') ||
-    flashed?.message === NOT_STAFF_MESSAGE;
-  const authError =
-    flashed?.message && flashed.message !== NOT_STAFF_MESSAGE
-      ? flashed.message
-      : null;
-  return json(
+    flashed === NOT_STAFF_MESSAGE;
+  const authError = flashed && flashed !== NOT_STAFF_MESSAGE ? flashed : null;
+  return data(
     { denied, authError },
-    { headers: { 'Set-Cookie': await sessionStorage.commitSession(session) } },
+    setCookie ? { headers: { 'Set-Cookie': setCookie } } : undefined,
   );
 }
 

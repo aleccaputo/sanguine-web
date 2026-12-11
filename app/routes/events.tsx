@@ -1,10 +1,17 @@
 import { Text, Container, Box, Flex } from '@radix-ui/themes';
-import { defer, MetaFunction } from '@remix-run/node';
+import {
+  MetaFunction,
+  Await,
+  Outlet,
+  useLoaderData,
+  useNavigate,
+  data,
+} from 'react-router';
 import {
   getCompetitionByIdOrNull,
   getCompetitions,
 } from '~/services/wom-api-service.server';
-import { Await, Outlet, useLoaderData, useNavigate } from '@remix-run/react';
+
 import { Suspense, useState } from 'react';
 import { getCompetitionImageUrl } from '~/utils/competition-images';
 import { SPECIAL_COMPETITION_IDS } from '~/utils/events-config';
@@ -65,7 +72,7 @@ export async function loader() {
     [],
   );
 
-  return defer(
+  return data(
     {
       competitions: competitionsPromise,
     },
@@ -77,13 +84,13 @@ export async function loader() {
   );
 }
 
-const formatDate = (dateString: string) => (
+const formatDate = (dateString: string | Date) => (
   <LocalDate date={dateString} format="MMM D, YYYY" />
 );
 
 // Status stays inside the palette: active reads friends-list green, upcoming
 // plain white, completed muted.
-const getEventStatus = (startsAt: string, endsAt: string) => {
+const getEventStatus = (startsAt: string | Date, endsAt: string | Date) => {
   const now = new Date();
   const start = new Date(startsAt);
   const end = new Date(endsAt);

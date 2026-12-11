@@ -1,4 +1,4 @@
-import { json } from '@remix-run/node';
+import { data } from 'react-router';
 import { EventsApiError } from '~/services/events-admin-service.server';
 import { getUsersWithNicknames } from '~/services/sanguine-service.server';
 import { getMemberNameMap } from '~/services/member-names.server';
@@ -47,7 +47,7 @@ const withMemberNames = async (message: string): Promise<string> => {
  */
 export const eventsApiFailure = async (e: unknown, intent: string) => {
   if (e instanceof EventsApiError) {
-    return json(
+    return data(
       { intent, errors: [await withMemberNames(e.message)] },
       { status: e.status },
     );
@@ -57,7 +57,7 @@ export const eventsApiFailure = async (e: unknown, intent: string) => {
     (e instanceof Error &&
       (e.name === 'TimeoutError' || e.name === 'AbortError'))
   ) {
-    return json(
+    return data(
       {
         intent,
         errors: ['The events API is unreachable. Try again shortly.'],

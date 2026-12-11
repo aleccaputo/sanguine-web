@@ -1,5 +1,5 @@
-import { json, LoaderFunctionArgs } from '@remix-run/node';
-import { Link, useLoaderData } from '@remix-run/react';
+import { LoaderFunctionArgs, Link, useLoaderData } from 'react-router';
+
 import { Box, Flex, Text } from '@radix-ui/themes';
 import { SectionHeading } from '~/components/SectionHeading';
 import { requireStaff } from '~/services/auth.server';
@@ -16,7 +16,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const denied = new URL(request.url).searchParams.get('denied');
   try {
     const [race, bingo] = await Promise.all([getAdminRace(), getAdminBingo()]);
-    return json({
+    return {
       isModerator,
       denied,
       apiUp: true,
@@ -39,15 +39,15 @@ export async function loader({ request }: LoaderFunctionArgs) {
             ),
           }
         : null,
-    });
+    };
   } catch {
-    return json({
+    return {
       isModerator,
       denied,
       apiUp: false,
       race: null,
       bingo: null,
-    });
+    };
   }
 }
 

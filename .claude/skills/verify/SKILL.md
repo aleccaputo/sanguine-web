@@ -8,21 +8,38 @@ description: Build/launch/drive recipe for verifying sanguine-web UI changes at 
 ## Launch
 
 ```bash
-npm run dev    # Express + Vite HMR — serves on http://localhost:5173 (NOT 3000)
+npm run dev    # react-router dev (Vite HMR) — serves on http://localhost:5173 (NOT 3000)
+npm run dev:mock -- --port 5199 --strictPort   # fixtures, no DB/WOM; any free port
 ```
 
 First page load compiles on demand and hits live external APIs (WOM, OSRS
-wiki prices) — allow 30-120s timeouts on first request per route.
+wiki prices) — allow 30-120s timeouts on first request per route. The first
+visit to a route can also make Vite discover and re-optimize deps and reload the
+page; React then reports "Invalid hook call" from chunks with two different
+`?v=` hashes. That is the optimizer, not the app: load the route again.
+
+In Git Bash, set `MSYS_NO_PATHCONV=1` before passing `/route` arguments to a
+Node script, or they arrive as `C:/Program Files/Git/route`.
 
 ## Finding real data to drive
 
-- Event ids aren't in hrefs (rows navigate via onClick). Extract them from the
-  embedded loader JSON in `/events` HTML: regex `\\?"id\\?":(\d{4,})`.
+- Loader data is turbo-stream encoded (single fetch), not JSON: ids appear as
+  bare values, not `"id":123` pairs. Fetch a route's data directly with
+  `curl <base>/<route>.data` (e.g. `/users.data`) and grep values from that, or
+  take ids from `app/mocks` fixtures under dev:mock (event `168864`).
+- Event ids aren't in hrefs (rows navigate via onClick).
   Known-good event with drops: `144882`. Some ids 500 (bad/foreign comps).
-- Participant discordIds with drops: regex `destinationDiscordId\\?":\\?"(\d+)`
-  over the event page HTML, group by count.
+- Participant discordIds with drops: grep 17-19 digit quoted values from
+  `/events/<id>.data`.
 - The participant breakdown dialog deep-links: `/events/<id>?participant=<key>`
   (key is a discordId, or `discordId:AltName` URL-encoded for alts).
+
+## Client-side navigation
+
+To exercise every route's single-fetch data request from one document, load
+`/`, then `Runtime.evaluate` `window.__reactRouterDataRouter.navigate(path)` per
+path and read `__reactRouterDataRouter.state.errors` (null when clean) plus a
+window marker set before navigating (still present means no full reload).
 
 ## Screenshots
 

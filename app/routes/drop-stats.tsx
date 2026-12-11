@@ -1,5 +1,10 @@
-import { json, MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData } from '@remix-run/react';
+import {
+  MetaFunction,
+  Link,
+  useLoaderData,
+  data as routeData,
+} from 'react-router';
+
 import { Box, Container, Flex, HoverCard, Table, Text } from '@radix-ui/themes';
 import {
   Bar,
@@ -80,7 +85,7 @@ export const meta: MetaFunction = ({ location }) =>
 export async function loader() {
   const now = Date.now();
   if (loaderCache.data && now - loaderCache.timestamp < CACHE_DURATION) {
-    return json(loaderCache.data, {
+    return routeData(loaderCache.data, {
       headers: { 'Cache-Control': 'max-age=3600' },
     });
   }
@@ -136,7 +141,7 @@ export async function loader() {
   const data = { enrichedDrops, nicknameMap, serializedItemMap };
   loaderCache = { data, timestamp: now };
 
-  return json(data, { headers: { 'Cache-Control': 'max-age=3600' } });
+  return routeData(data, { headers: { 'Cache-Control': 'max-age=3600' } });
 }
 
 function compare(a: string | number, b: string | number) {

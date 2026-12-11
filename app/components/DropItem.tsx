@@ -1,4 +1,4 @@
-import { Link } from '@remix-run/react';
+import { Link } from 'react-router';
 import { Box, Flex, Text } from '@radix-ui/themes';
 import type { OSRSItem } from '~/utils/osrs-item';
 import { LocalDate } from '~/components/LocalDate';

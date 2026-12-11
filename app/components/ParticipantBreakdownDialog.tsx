@@ -1,5 +1,5 @@
 import { Dialog, Flex, Text, Box } from '@radix-ui/themes';
-import { Link, useLocation, useNavigation } from '@remix-run/react';
+import { Link, useLocation, useNavigation } from 'react-router';
 import { useState } from 'react';
 import { Pagination } from './Pagination';
 import {

@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { Link } from '@remix-run/react';
+import { Link } from 'react-router';
 import { Text } from '@radix-ui/themes';
 import {
   IMPRECISE_PB_PENALTY_SECONDS,

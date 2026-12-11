@@ -1,4 +1,4 @@
-import { redirect } from '@remix-run/node';
+import { redirect } from 'react-router';
 import type { ISessionUser } from '../services/auth.server';
 
 // MOCK_MODE stand-in for Discord OAuth: every visitor is a logged-in staff member, and a
@@ -27,18 +27,19 @@ export const requireModerator = async (): Promise<ISessionUser> => {
 export const getSessionUser = async (): Promise<ISessionUser | null> =>
   mockUser;
 
-export const authenticator = {
-  sessionErrorKey: 'auth:error',
-  authenticate: async (): Promise<never> => {
-    throw redirect('/admin');
-  },
-  isAuthenticated: async (): Promise<ISessionUser> => mockUser,
-  logout: async (): Promise<never> => {
-    throw redirect('/');
-  },
+export const beginDiscordLogin = async (): Promise<never> => {
+  throw redirect('/admin');
 };
 
-export const sessionStorage = {
-  getSession: async () => ({ get: (): undefined => undefined }),
-  commitSession: async () => '',
-};
+export const completeDiscordLogin = async (): Promise<Response> =>
+  redirect('/admin');
+
+export const consumeLoginError = async (): Promise<{
+  authError: string | null;
+  setCookie: string;
+}> => ({ authError: null, setCookie: '' });
+
+export const logout = async (
+  _request: Request,
+  redirectTo: string,
+): Promise<Response> => redirect(redirectTo);

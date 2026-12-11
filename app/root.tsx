@@ -1,15 +1,18 @@
-import { captureRemixErrorBoundaryError } from '@sentry/remix';
+import * as Sentry from '@sentry/react-router';
 import {
+  isRouteErrorResponse,
   Links,
   Meta,
   Outlet,
   Scripts,
   ScrollRestoration,
   useRouteError,
-} from '@remix-run/react';
+  type LinksFunction,
+  type MetaFunction,
+} from 'react-router';
 import { Theme } from '@radix-ui/themes';
 import tailwindStyleSheetUrl from './tailwind.css?url';
-import { LinksFunction, MetaFunction } from '@remix-run/node';
+
 import Navbar from '~/components/navbar';
 // import { LoadingBar } from '~/components/loading-bar';
 import { RouteSkeletonLoader } from '~/components/route-skeleton-loader';
@@ -64,7 +67,10 @@ export function Layout() {
 
 export const ErrorBoundary = () => {
   const error = useRouteError();
-  captureRemixErrorBoundaryError(error);
+  // Expected 4xx responses (thrown 404s and the like) are not errors worth reporting.
+  if (!isRouteErrorResponse(error) || error.status >= 500) {
+    Sentry.captureException(error);
+  }
   return <div>Something went wrong</div>;
 };
 

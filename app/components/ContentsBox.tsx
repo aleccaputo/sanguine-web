@@ -20,7 +20,7 @@ interface IContentsBoxProps {
  * when only one section renders — a single-section article needs no contents.
  *
  * Links scroll manually: a plain hash anchor triggers a router navigation and
- * Remix's scroll restoration stomps the browser's anchor jump with the saved
+ * React Router's scroll restoration stomps the browser's anchor jump with the saved
  * position (the page twitches but lands back where it was until a second
  * click). scrollIntoView respects each section's scroll-mt-*.
  */

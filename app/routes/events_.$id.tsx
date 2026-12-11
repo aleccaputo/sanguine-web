@@ -1,11 +1,13 @@
-import { json, LoaderFunctionArgs, MetaFunction } from '@remix-run/node';
-import { getCompetitionById } from '~/services/wom-api-service.server';
 import {
+  LoaderFunctionArgs,
+  MetaFunction,
   useLoaderData,
   useSearchParams,
   type ShouldRevalidateFunction,
-} from '@remix-run/react';
-import { Response } from '@remix-run/web-fetch';
+  data as routeData,
+} from 'react-router';
+import { getCompetitionById } from '~/services/wom-api-service.server';
+
 import { getUsersWithNicknames } from '~/services/sanguine-service.server';
 import { getAuditDataForDateRange } from '~/data/points-audit';
 import { getAllUserAlts } from '~/data/user';
@@ -139,7 +141,7 @@ export async function loader({ params }: LoaderFunctionArgs) {
     ),
   ) as Record<number, OSRSItem>;
 
-  return json(
+  return routeData(
     {
       auditData: filteredAuditData,
       sanguineUsers,
@@ -183,7 +185,7 @@ const CHART_COLORS = [
   '#B86858', // salmon
 ];
 
-const formatDate = (dateString: string) => (
+const formatDate = (dateString: string | Date) => (
   <LocalDate date={dateString} format="MMM D, YYYY" />
 );
 
@@ -234,7 +236,10 @@ const matchesMetric = (
 
 // Status stays inside the palette: active reads friends-list green, upcoming
 // plain white, completed muted.
-const getEventStatus = (startsAt: string, endsAt: string): EventStatus => {
+const getEventStatus = (
+  startsAt: string | Date,
+  endsAt: string | Date,
+): EventStatus => {
   const now = new Date();
   const start = new Date(startsAt);
   const end = new Date(endsAt);

@@ -1,12 +1,13 @@
-import { json, MetaFunction } from '@remix-run/node';
-import { useEffect, useState } from 'react';
 import {
+  MetaFunction,
   Link,
   ShouldRevalidateFunction,
   useLoaderData,
   useRevalidator,
   useSearchParams,
-} from '@remix-run/react';
+} from 'react-router';
+import { useEffect, useState } from 'react';
+
 import { Box, Flex, Popover, Table, Text } from '@radix-ui/themes';
 import { getCurrentBingo } from '~/services/bingo-service.server';
 import type {
@@ -90,7 +91,7 @@ export async function loader() {
     }));
   // A draft is served too: the page shows its board under a "starts at" notice
   if (!bingo) {
-    return json({ bingo: null, unavailable });
+    return { bingo: null, unavailable };
   }
   // An ended bingo is no longer the open one, but its final standings still say
   // who got each drop: the latest admin read carries that for the same event.
@@ -111,7 +112,7 @@ export async function loader() {
     ),
   ]);
 
-  return json({
+  return {
     unavailable: false,
     bingo: {
       event: bingo.event,
@@ -151,7 +152,7 @@ export async function loader() {
         };
       }),
     },
-  });
+  };
 }
 
 // Switching teams only changes ?team=, which needs no refetch

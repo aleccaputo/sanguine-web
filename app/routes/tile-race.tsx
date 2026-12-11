@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { json, MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData } from '@remix-run/react';
+import { MetaFunction, Link, useLoaderData } from 'react-router';
+
 import {
   Box,
   Container,
@@ -52,7 +52,7 @@ export async function loader() {
   // Drafts are staff-only work in progress — the public page only shows a race
   // once it has been started (or has finished).
   if (!race || race.event.status === 'DRAFT') {
-    return json({ race: null });
+    return { race: null };
   }
   const memberIdsByTeamId = new Map(
     (adminRace?.standings ?? []).map(s => [s.teamId, s.memberDiscordIds]),
@@ -75,7 +75,7 @@ export async function loader() {
     race.board.mode === 'TIERED' && race.event.status === 'ACTIVE'
       ? countRevealedTiers(race.standings, raceTierSizes.length)
       : null;
-  return json({
+  return {
     race: {
       event: race.event,
       board:
@@ -117,7 +117,7 @@ export async function loader() {
         ),
       })),
     },
-  });
+  };
 }
 
 interface IHistoryEntryView
