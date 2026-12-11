@@ -45,6 +45,7 @@ import {
   parseMemberIds,
   parseEndDate,
   parseRoleId,
+  revalidateAfterFailedActions,
 } from '~/utils/event-admin-forms';
 import {
   ActionErrors,
@@ -79,6 +80,8 @@ import { zebraStripeClass } from '~/utils/styles';
 import { LocalDate } from '~/components/LocalDate';
 
 export const meta: MetaFunction = () => [{ title: 'Tile Race | Events Admin' }];
+
+export const shouldRevalidate = revalidateAfterFailedActions;
 
 export async function loader({ request }: LoaderFunctionArgs) {
   await requireStaff(request);

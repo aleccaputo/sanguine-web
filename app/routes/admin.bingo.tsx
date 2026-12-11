@@ -42,6 +42,7 @@ import {
   parseEndDate,
   parsePlannedStart,
   parseRoleId,
+  revalidateAfterFailedActions,
 } from '~/utils/event-admin-forms';
 import {
   BINGO_DEFAULT_SIZE,
@@ -85,6 +86,8 @@ import { zebraStripeClass } from '~/utils/styles';
 import { LocalDate } from '~/components/LocalDate';
 
 export const meta: MetaFunction = () => [{ title: 'Bingo | Events Admin' }];
+
+export const shouldRevalidate = revalidateAfterFailedActions;
 
 export async function loader({ request }: LoaderFunctionArgs) {
   await requireStaff(request);
