@@ -1,8 +1,5 @@
-import { LoaderFunctionArgs } from '@remix-run/node';
-import { authenticator } from '~/services/auth.server';
+import type { LoaderFunctionArgs } from 'react-router';
+import { completeDiscordLogin } from '~/services/auth.server';
 
 export const loader = ({ request }: LoaderFunctionArgs) =>
-  authenticator.authenticate('discord', request, {
-    successRedirect: '/admin',
-    failureRedirect: '/login',
-  });
+  completeDiscordLogin(request);

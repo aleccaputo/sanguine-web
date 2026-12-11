@@ -1,5 +1,5 @@
-import { json, MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData } from '@remix-run/react';
+import { MetaFunction, Link, useLoaderData, data } from 'react-router';
+
 import { Box, Container, Flex, Text } from '@radix-ui/themes';
 import {
   getMonthlyWinners,
@@ -60,7 +60,7 @@ export async function loader() {
     );
     return { ...winner, displayName: name, mainAccount };
   });
-  return json(
+  return data(
     { winners: winnersWithNames, nextEventEndsByType },
     { headers: { 'Cache-Control': 'max-age=300' } },
   );

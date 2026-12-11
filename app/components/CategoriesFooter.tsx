@@ -1,5 +1,5 @@
 import { Box, Text } from '@radix-ui/themes';
-import { Link } from '@remix-run/react';
+import { Link } from 'react-router';
 import { proseLinkClass } from '~/utils/styles';
 
 interface ICategoriesFooterProps {

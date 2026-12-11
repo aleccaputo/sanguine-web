@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
-import { vitePlugin as remix } from '@remix-run/dev';
+import { reactRouter } from '@react-router/dev/vite';
 import { defineConfig } from 'vite';
 import tsconfigPaths from 'vite-tsconfig-paths';
 
@@ -63,7 +63,7 @@ const mockAliases = mockMode
 
 export default defineConfig(({ mode }) => ({
   plugins: [
-    remix(),
+    reactRouter(),
     tsconfigPaths(),
     sentryVitePlugin({
       org: 'alec-caputo',

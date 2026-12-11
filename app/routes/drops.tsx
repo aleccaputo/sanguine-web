@@ -1,5 +1,11 @@
-import { json, LoaderFunctionArgs, MetaFunction } from '@remix-run/node';
-import { useLoaderData, useSearchParams } from '@remix-run/react';
+import {
+  LoaderFunctionArgs,
+  MetaFunction,
+  useLoaderData,
+  useSearchParams,
+  data,
+} from 'react-router';
+
 import { Box, Container, Flex } from '@radix-ui/themes';
 import { getClanDropsPaginated } from '~/data/points-audit';
 import { getAllUserAlts } from '~/data/user';
@@ -60,7 +66,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     }),
   );
 
-  return json(
+  return data(
     {
       recentDrops: itemsWithData,
       currentPage,

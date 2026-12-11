@@ -1,4 +1,4 @@
-import { useNavigation } from '@remix-run/react';
+import { useNavigation } from 'react-router';
 import { useSpinDelay } from 'spin-delay';
 import { Container, Flex, Box } from '@radix-ui/themes';
 import { useEffect } from 'react';

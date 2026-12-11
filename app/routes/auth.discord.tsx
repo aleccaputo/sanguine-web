@@ -1,7 +1,7 @@
-import { ActionFunctionArgs, redirect } from '@remix-run/node';
-import { authenticator } from '~/services/auth.server';
+import { type ActionFunctionArgs, redirect } from 'react-router';
+import { beginDiscordLogin } from '~/services/auth.server';
 
 export const loader = () => redirect('/login');
 
 export const action = ({ request }: ActionFunctionArgs) =>
-  authenticator.authenticate('discord', request);
+  beginDiscordLogin(request);

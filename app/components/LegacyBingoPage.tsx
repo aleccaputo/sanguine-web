@@ -1,5 +1,5 @@
 import { Text, Card, Callout } from '@radix-ui/themes';
-import { Link } from '@remix-run/react';
+import { Link } from 'react-router';
 import { useState, useRef } from 'react';
 import { tileRules } from '~/utils/bingo-rules';
 

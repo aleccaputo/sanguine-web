@@ -1,5 +1,11 @@
-import { json, MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData, useNavigate } from '@remix-run/react';
+import {
+  MetaFunction,
+  Link,
+  useLoaderData,
+  useNavigate,
+  data,
+} from 'react-router';
+
 import { useState } from 'react';
 import { Box, Container, Flex, Text } from '@radix-ui/themes';
 import { getSlayerLog } from '~/services/slayer-service.server';
@@ -67,7 +73,7 @@ export async function loader() {
       ]),
   );
 
-  return json(
+  return data(
     { ...log, members },
     { headers: { 'Cache-Control': 'max-age=300' } },
   );

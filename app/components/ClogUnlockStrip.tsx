@@ -1,4 +1,4 @@
-import { Link } from '@remix-run/react';
+import { Link } from 'react-router';
 import { Box, Text } from '@radix-ui/themes';
 import { useLocalDayjs } from '~/utils/dayjs';
 import { LocalDate } from '~/components/LocalDate';

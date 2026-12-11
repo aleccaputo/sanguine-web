@@ -1,4 +1,4 @@
-import { json, LoaderFunctionArgs } from '@remix-run/node';
+import { LoaderFunctionArgs } from 'react-router';
 import { requireModerator } from '~/services/auth.server';
 import {
   DEFAULT_PVM_METRIC,
@@ -18,5 +18,5 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const metricParam = url.searchParams.get('metric') ?? '';
   const metric = isPvmMetricKey(metricParam) ? metricParam : DEFAULT_PVM_METRIC;
   const days = parsePvmPeriodDays(url.searchParams.get('days'));
-  return json(await womOutcome(() => getPvmActivity(metric, days)));
+  return await womOutcome(() => getPvmActivity(metric, days));
 }

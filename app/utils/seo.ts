@@ -1,4 +1,4 @@
-import type { MetaDescriptor } from '@remix-run/node';
+import { type MetaDescriptor } from 'react-router';
 
 export const SITE_URL = 'https://sanguine-osrs.com';
 
@@ -18,7 +18,7 @@ type PageMeta = {
 };
 
 /**
- * Remix renders only the deepest route's meta, so every page returns the full
+ * React Router renders only the deepest route's meta, so every page returns the full
  * set: its title and description plus the canonical link and share-card tags.
  */
 export const pageMeta = ({

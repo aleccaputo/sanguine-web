@@ -1,5 +1,5 @@
-import { json, MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData } from '@remix-run/react';
+import { MetaFunction, Link, useLoaderData, data } from 'react-router';
+
 import { Box, Container, Flex, Heading, Table, Text } from '@radix-ui/themes';
 import { getDropAuditsForItems } from '~/data/points-audit';
 import { getRaidCompletionsForMetric } from '~/data/raid-completions';
@@ -83,7 +83,7 @@ export async function loader() {
     ]),
   ]);
 
-  return json(
+  return data(
     { clearPlacements, dropBoards, nameByDiscordId },
     { headers: { 'Cache-Control': 'max-age=120' } },
   );

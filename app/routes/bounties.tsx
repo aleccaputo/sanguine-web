@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react';
-import { json, MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData, useNavigate } from '@remix-run/react';
+import {
+  MetaFunction,
+  Link,
+  useLoaderData,
+  useNavigate,
+  data,
+} from 'react-router';
+
 import { Box, Container, Flex, Table, Text } from '@radix-ui/themes';
 import { getBountyBoard, IBounty } from '~/services/bounty-service.server';
 import { getUsersWithNicknames } from '~/services/sanguine-service.server';
@@ -65,7 +71,7 @@ export async function loader() {
       ]),
   );
 
-  return json(
+  return data(
     { bounties, members },
     { headers: { 'Cache-Control': 'max-age=120' } },
   );

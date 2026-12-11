@@ -1,5 +1,5 @@
-import { defer, MetaFunction, SerializeFrom } from '@remix-run/node';
-import { useLoaderData, useNavigate } from '@remix-run/react';
+import { MetaFunction, useLoaderData, useNavigate, data } from 'react-router';
+
 import { useState } from 'react';
 import dayjs from '~/utils/dayjs';
 import {
@@ -55,7 +55,7 @@ export async function loader() {
       ...user,
       clanPoints: user.clanPoints + (skipPurchaseSpend[user.discordId] ?? 0),
     }));
-  return defer(
+  return data(
     {
       users: filteredUsers,
       sanguineWomMembers,
@@ -87,7 +87,7 @@ export default function Index() {
 
   // Get rank text based on points
   const getRankText = (
-    womMembers: SerializeFrom<MembershipWithPlayer[]>,
+    womMembers: MembershipWithPlayer[],
     user: ISanguineUserWithNickname,
   ) => {
     return (

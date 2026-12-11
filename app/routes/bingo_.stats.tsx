@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
-import { json, MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData, useNavigate } from '@remix-run/react';
+import { MetaFunction, Link, useLoaderData, useNavigate } from 'react-router';
+
 import { Box, Container, Flex, Table, Text } from '@radix-ui/themes';
 import { getCurrentBingo } from '~/services/bingo-service.server';
 import type { IBingo } from '~/services/bingo-service.server';
@@ -98,7 +98,7 @@ export async function loader() {
   ]);
   const bingo = adminBingo ?? (await getCurrentBingo().catch(() => null));
   if (!bingo || bingo.event.status === 'DRAFT') {
-    return json({ stats: null });
+    return { stats: null };
   }
   const rosters = (adminBingo?.standings ?? []).map(standing => ({
     teamId: standing.teamId,
@@ -166,7 +166,7 @@ export async function loader() {
     members.map(member => member.memberId),
   );
 
-  return json({
+  return {
     stats: {
       event: bingo.event,
       competition: competition
@@ -221,7 +221,7 @@ export async function loader() {
           : null,
       })),
     },
-  });
+  };
 }
 
 type SortKey = 'name' | 'team' | 'drops' | 'score' | `metric:${string}`;

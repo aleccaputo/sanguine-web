@@ -1,6 +1,6 @@
-import { json, MetaFunction } from '@remix-run/node';
+import { MetaFunction, Link, useLoaderData, data } from 'react-router';
 import { Container, Heading, Text, Box, Flex } from '@radix-ui/themes';
-import { Link, useLoaderData } from '@remix-run/react';
+
 import { DiscordWidget } from '~/components/DiscordWidget';
 import { Infobox, InfoboxBand, InfoboxRow } from '~/components/Infobox';
 import { SectionHeading, SubsectionHeading } from '~/components/SectionHeading';
@@ -30,7 +30,7 @@ export async function loader() {
   const altCount = allAlts.filter(alt =>
     memberDiscordIds.has(alt.discordId),
   ).length;
-  return json(
+  return data(
     {
       memberCount: members.length + altCount,
       womGroupUrl: WOM_GROUP_URL,

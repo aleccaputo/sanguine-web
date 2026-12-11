@@ -1,7 +1,7 @@
 import * as process from 'process';
-import { createCookieSessionStorage, redirect } from '@remix-run/node';
+import { createCookieSessionStorage, redirect } from 'react-router';
 import { Authenticator } from 'remix-auth';
-import { DiscordStrategy } from 'remix-auth-discord';
+import { OAuth2Strategy } from 'remix-auth-oauth2';
 import { getGuildMember } from '~/services/discord-admin-service.server';
 import { audit } from '~/services/audit.server';
 
@@ -9,9 +9,9 @@ import { audit } from '~/services/audit.server';
  * Discord OAuth for the admin portal. Anyone can complete Discord's side of the
  * dance (OAuth providers don't know about guild roles), but the verify callback
  * refuses to mint a session for non-staff — the staff-role check (the same roles
- * the events bot honors) throws NOT_STAFF_MESSAGE, remix-auth bounces to the
- * failureRedirect, and no cookie is ever written. requireStaff still gates every
- * /admin loader and action as defense in depth.
+ * the events bot honors) throws NOT_STAFF_MESSAGE, the callback flashes it and
+ * bounces to /login, and no session is ever written. requireStaff still gates
+ * every /admin loader and action as defense in depth.
  */
 export interface ISessionUser {
   discordId: string;
@@ -26,21 +26,42 @@ export interface ISessionUser {
   isModerator: boolean;
 }
 
+/** The fields of Discord's GET /users/@me this module reads. */
+interface IDiscordUser {
+  id: string;
+  username: string;
+  global_name: string | null;
+  avatar: string | null;
+}
+
+interface ISessionData {
+  user: ISessionUser;
+}
+
+interface ISessionFlashData {
+  authError: string;
+}
+
+const isProduction = process.env.NODE_ENV === 'production';
+
 // Same posture as the events API's token check: refuse to boot in production rather
 // than sign staff sessions with a publicly known constant anyone could forge.
 const sessionSecret = process.env.SESSION_SECRET;
-if (!sessionSecret && process.env.NODE_ENV === 'production') {
+if (!sessionSecret && isProduction) {
   throw new Error('SESSION_SECRET must be set in production');
 }
 
-export const sessionStorage = createCookieSessionStorage({
+export const sessionStorage = createCookieSessionStorage<
+  ISessionData,
+  ISessionFlashData
+>({
   cookie: {
     name: '__sanguine_admin',
     httpOnly: true,
     path: '/',
     sameSite: 'lax',
     secrets: [sessionSecret ?? 'dev-only-insecure-secret'],
-    secure: process.env.NODE_ENV === 'production',
+    secure: isProduction,
     // Also bounds how long a revoked staff role keeps portal access, since isStaff is
     // stamped into the session at login.
     maxAge: 60 * 60 * 24 * 7,
@@ -60,66 +81,161 @@ const staffRoleIds = [
   ...[process.env.EVENT_TEAM_ROLE_ID].filter((id): id is string => !!id),
 ];
 
-// Sentinel carried through remix-auth's error flash so /login can tell "wrong
-// role" apart from a genuinely failed OAuth exchange.
+// Sentinel carried through the login error flash so /login can tell "wrong role"
+// apart from a genuinely failed OAuth exchange.
 export const NOT_STAFF_MESSAGE = 'not-staff';
 
-export const authenticator = new Authenticator<ISessionUser>(sessionStorage);
+const DISCORD_STRATEGY = 'discord';
 
-authenticator.use(
-  new DiscordStrategy(
+const fetchDiscordUser = async (accessToken: string): Promise<IDiscordUser> => {
+  const response = await fetch('https://discord.com/api/users/@me', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!response.ok) {
+    throw new Error(`Discord API returned ${response.status} fetching profile`);
+  }
+  return (await response.json()) as IDiscordUser;
+};
+
+const verifyDiscordUser = async (
+  profile: IDiscordUser,
+): Promise<ISessionUser> => {
+  try {
+    const member = await getGuildMember(profile.id);
+    const isStaff =
+      !!member && member.roles.some(role => staffRoleIds.includes(role));
+    const isModerator =
+      !!member && member.roles.some(role => moderatorRoleIds.includes(role));
+    const username = member?.nick ?? profile.global_name ?? profile.username;
+    audit('auth.login', {
+      discordId: profile.id,
+      username,
+      isStaff,
+      isModerator,
+    });
+    if (!isStaff) {
+      throw new Error(NOT_STAFF_MESSAGE);
+    }
+    return {
+      discordId: profile.id,
+      username,
+      avatarUrl: profile.avatar
+        ? `https://cdn.discordapp.com/avatars/${profile.id}/${profile.avatar}.png?size=64`
+        : null,
+      isStaff,
+      isModerator,
+    };
+  } catch (error) {
+    // The denied path is already audited above as auth.login with isStaff:false.
+    if (error instanceof Error && error.message === NOT_STAFF_MESSAGE) {
+      throw error;
+    }
+    // The callback turns this into a flashed error on /login; make sure the real
+    // cause also lands in the server log.
+    audit('auth.login_failed', {
+      discordId: profile.id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
+};
+
+const authenticator = new Authenticator<ISessionUser>().use(
+  new OAuth2Strategy<ISessionUser>(
     {
-      clientID: process.env.DISCORD_CLIENT_ID ?? '',
+      // Holds the OAuth state and PKCE verifier between the redirect to Discord and
+      // the callback; only the /auth routes ever need it.
+      cookie: {
+        name: '__sanguine_oauth',
+        path: '/auth',
+        httpOnly: true,
+        sameSite: 'Lax',
+        maxAge: 60 * 10,
+        ...(isProduction ? { secure: true as const } : {}),
+      },
+      clientId: process.env.DISCORD_CLIENT_ID ?? '',
       clientSecret: process.env.DISCORD_CLIENT_SECRET ?? '',
-      callbackURL:
+      authorizationEndpoint: 'https://discord.com/oauth2/authorize',
+      tokenEndpoint: 'https://discord.com/api/oauth2/token',
+      redirectURI:
         process.env.DISCORD_CALLBACK_URL ??
         'http://localhost:5173/auth/discord/callback',
-      scope: ['identify'],
+      scopes: ['identify'],
     },
-    async ({ profile }): Promise<ISessionUser> => {
-      try {
-        const member = await getGuildMember(profile.id);
-        const isStaff =
-          !!member && member.roles.some(role => staffRoleIds.includes(role));
-        const isModerator =
-          !!member &&
-          member.roles.some(role => moderatorRoleIds.includes(role));
-        const username = member?.nick ?? profile.displayName;
-        const avatarHash = profile.__json.avatar;
-        audit('auth.login', {
-          discordId: profile.id,
-          username,
-          isStaff,
-          isModerator,
-        });
-        if (!isStaff) {
-          throw new Error(NOT_STAFF_MESSAGE);
-        }
-        return {
-          discordId: profile.id,
-          username,
-          avatarUrl: avatarHash
-            ? `https://cdn.discordapp.com/avatars/${profile.id}/${avatarHash}.png?size=64`
-            : null,
-          isStaff,
-          isModerator,
-        };
-      } catch (error) {
-        // The denied path is already audited above as auth.login with isStaff:false.
-        if (error instanceof Error && error.message === NOT_STAFF_MESSAGE) {
-          throw error;
-        }
-        // remix-auth turns this into a failureRedirect; make sure the real cause
-        // also lands in the server log.
-        audit('auth.login_failed', {
-          discordId: profile.id,
-          error: error instanceof Error ? error.message : String(error),
-        });
-        throw error;
-      }
-    },
+    async ({ tokens }) =>
+      verifyDiscordUser(await fetchDiscordUser(tokens.accessToken())),
   ),
+  DISCORD_STRATEGY,
 );
+
+const getSession = (request: Request) =>
+  sessionStorage.getSession(request.headers.get('Cookie'));
+
+/** Starts the Discord dance: always throws the redirect to Discord's consent screen. */
+export const beginDiscordLogin = async (request: Request): Promise<never> => {
+  await authenticator.authenticate(DISCORD_STRATEGY, request);
+  // authenticate only returns on the callback leg, which never reaches here.
+  throw redirect('/login');
+};
+
+/**
+ * Finishes the dance on the callback: staff get a session and land on /admin;
+ * anyone else lands back on /login with the reason flashed (NOT_STAFF_MESSAGE for a
+ * real account without a staff role).
+ */
+export const completeDiscordLogin = async (
+  request: Request,
+): Promise<Response> => {
+  const session = await getSession(request);
+  try {
+    const user = await authenticator.authenticate(DISCORD_STRATEGY, request);
+    session.set('user', user);
+    return redirect('/admin', {
+      headers: { 'Set-Cookie': await sessionStorage.commitSession(session) },
+    });
+  } catch (error) {
+    if (error instanceof Response) {
+      throw error;
+    }
+    session.flash(
+      'authError',
+      error instanceof Error ? error.message : 'Unknown error',
+    );
+    return redirect('/login', {
+      headers: { 'Set-Cookie': await sessionStorage.commitSession(session) },
+    });
+  }
+};
+
+/**
+ * The reason the last login attempt failed, if any, read once: the returned cookie
+ * header clears the flash and must be sent with the response.
+ */
+export const consumeLoginError = async (
+  request: Request,
+): Promise<{ authError: string | null; setCookie: string }> => {
+  const session = await getSession(request);
+  const authError = session.get('authError') ?? null;
+  return { authError, setCookie: await sessionStorage.commitSession(session) };
+};
+
+/** Clears the session and redirects. */
+export const logout = async (
+  request: Request,
+  redirectTo: string,
+): Promise<Response> =>
+  redirect(redirectTo, {
+    headers: {
+      'Set-Cookie': await sessionStorage.destroySession(
+        await getSession(request),
+      ),
+    },
+  });
+
+export const getSessionUser = async (
+  request: Request,
+): Promise<ISessionUser | null> =>
+  (await getSession(request)).get('user') ?? null;
 
 /**
  * The logged-in staff member, or a redirect to /login (with ?denied for non-staff).
@@ -128,7 +244,7 @@ authenticator.use(
  * regression in the verify callback.
  */
 export const requireStaff = async (request: Request): Promise<ISessionUser> => {
-  const user = await authenticator.isAuthenticated(request);
+  const user = await getSessionUser(request);
   if (!user) {
     throw redirect('/login');
   }
@@ -162,7 +278,7 @@ export const requireModerator = async (
       username: user.username,
       path: new URL(request.url).pathname,
     });
-    throw await authenticator.logout(request, { redirectTo: '/login' });
+    throw await logout(request, '/login');
   }
   if (!user.isModerator) {
     audit('auth.denied', {
@@ -175,7 +291,3 @@ export const requireModerator = async (
   }
   return user;
 };
-
-export const getSessionUser = (
-  request: Request,
-): Promise<ISessionUser | null> => authenticator.isAuthenticated(request);

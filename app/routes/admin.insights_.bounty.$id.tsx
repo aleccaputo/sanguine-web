@@ -1,4 +1,4 @@
-import { json, LoaderFunctionArgs } from '@remix-run/node';
+import { LoaderFunctionArgs } from 'react-router';
 import { requireModerator } from '~/services/auth.server';
 import {
   getBountyScorecard,
@@ -25,5 +25,5 @@ export async function loader({ request, params }: LoaderFunctionArgs) {
     : outcome.result === null
       ? { ok: false, error: 'No such bounty.' }
       : { ok: true, result: outcome.result };
-  return json(answer);
+  return answer;
 }

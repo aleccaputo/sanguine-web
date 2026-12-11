@@ -1,16 +1,15 @@
 import {
   ActionFunctionArgs,
-  json,
   LoaderFunctionArgs,
   MetaFunction,
-} from '@remix-run/node';
-import {
   Form,
   Link,
   useActionData,
   useFetcher,
   useLoaderData,
-} from '@remix-run/react';
+  data,
+} from 'react-router';
+
 import { useEffect, useMemo, useState } from 'react';
 import dayjs from '~/utils/dayjs';
 import { Box, Flex, Select, Table, Text } from '@radix-ui/themes';
@@ -46,6 +45,7 @@ import {
   parseMemberIds,
   parseEndDate,
   parseRoleId,
+  revalidateAfterFailedActions,
 } from '~/utils/event-admin-forms';
 import {
   ActionErrors,
@@ -81,6 +81,8 @@ import { LocalDate } from '~/components/LocalDate';
 
 export const meta: MetaFunction = () => [{ title: 'Tile Race | Events Admin' }];
 
+export const shouldRevalidate = revalidateAfterFailedActions;
+
 export async function loader({ request }: LoaderFunctionArgs) {
   await requireStaff(request);
   try {
@@ -93,23 +95,23 @@ export async function loader({ request }: LoaderFunctionArgs) {
       getGuildRoles().catch(() => [] as IGuildRole[]),
       getRoster().catch(() => [] as IPickerMember[]),
     ]);
-    return json({
+    return {
       race,
       channels,
       roles,
       members,
       apiError: null as string | null,
-    });
+    };
   } catch (e) {
     const message =
       e instanceof EventsApiError ? e.message : 'Events API is unreachable';
-    return json({
+    return {
       race: null as IAdminTileRace | null,
       channels: [] as IGuildTextChannel[],
       roles: [] as IGuildRole[],
       members: [] as IPickerMember[],
       apiError: message,
-    });
+    };
   }
 }
 
@@ -184,11 +186,11 @@ export async function action({ request }: ActionFunctionArgs) {
       case 'create': {
         const parsed = parseBoardInput(formData);
         if ('errors' in parsed) {
-          return json({ intent, errors: parsed.errors }, { status: 400 });
+          return data({ intent, errors: parsed.errors }, { status: 400 });
         }
         const endDate = parseEndDate(formData.get('endDate'));
         if (endDate === null) {
-          return json(
+          return data(
             {
               intent,
               errors: ['Pick an end date and time that is still ahead.'],
@@ -210,12 +212,12 @@ export async function action({ request }: ActionFunctionArgs) {
           },
           user.discordId,
         );
-        return json({ intent, errors: null });
+        return { intent, errors: null };
       }
       case 'updateboard': {
         const parsed = parseBoardInput(formData);
         if ('errors' in parsed) {
-          return json({ intent, errors: parsed.errors }, { status: 400 });
+          return data({ intent, errors: parsed.errors }, { status: 400 });
         }
         await updateBoard(
           {
@@ -224,12 +226,12 @@ export async function action({ request }: ActionFunctionArgs) {
           },
           user.discordId,
         );
-        return json({ intent, errors: null });
+        return { intent, errors: null };
       }
       case 'addteam': {
         const ids = parseMemberIds(String(formData.get('members') ?? ''));
         if (!ids?.length) {
-          return json(
+          return data(
             { intent, errors: ['Pick at least one member.'] },
             { status: 400 },
           );
@@ -240,19 +242,19 @@ export async function action({ request }: ActionFunctionArgs) {
           user.discordId,
           parseRoleId(formData.get('teamRole')) ?? undefined,
         );
-        return json({ intent, errors: null });
+        return { intent, errors: null };
       }
       case 'editteam': {
         const ids = parseMemberIds(String(formData.get('members') ?? ''));
         const newName = String(formData.get('name') ?? '').trim();
         if (!ids?.length) {
-          return json(
+          return data(
             { intent, errors: ['Pick at least one member.'] },
             { status: 400 },
           );
         }
         if (!newName) {
-          return json(
+          return data(
             { intent, errors: ['Team name is required.'] },
             { status: 400 },
           );
@@ -267,17 +269,17 @@ export async function action({ request }: ActionFunctionArgs) {
           },
           user.discordId,
         );
-        return json({ intent, errors: null });
+        return { intent, errors: null };
       }
       case 'removeteam':
         await removeTeam(teamName, user.discordId);
-        return json({ intent, errors: null });
+        return { intent, errors: null };
       case 'updatesettings': {
         // The end is posted only when its field was changed
         const rawEndDate = formData.get('endDate');
         const endDate = rawEndDate ? parseEndDate(rawEndDate) : undefined;
         if (endDate === null) {
-          return json(
+          return data(
             {
               intent,
               errors: ['Pick an end date and time that is still ahead.'],
@@ -301,28 +303,28 @@ export async function action({ request }: ActionFunctionArgs) {
         if (Object.keys(settings).length > 0) {
           await updateRaceSettings(settings, user.discordId);
         }
-        return json({ intent, errors: null });
+        return { intent, errors: null };
       }
       case 'start':
         await startRace(user.discordId);
-        return json({ intent, errors: null });
+        return { intent, errors: null };
       case 'move':
         await moveTeam(teamName, Number(formData.get('tile')), user.discordId);
-        return json({ intent, errors: null });
+        return { intent, errors: null };
       case 'complete':
         await completeTeamTask(teamName, user.discordId);
-        return json({ intent, errors: null });
+        return { intent, errors: null };
       case 'reroll':
         await rerollTeam(teamName, user.discordId);
-        return json({ intent, errors: null });
+        return { intent, errors: null };
       case 'end':
         await endRace(user.discordId);
-        return json({ intent, errors: null });
+        return { intent, errors: null };
       case 'cancel':
         await cancelRace(user.discordId);
-        return json({ intent, errors: null });
+        return { intent, errors: null };
       default:
-        return json({ intent, errors: ['Unknown action'] }, { status: 400 });
+        return data({ intent, errors: ['Unknown action'] }, { status: 400 });
     }
   } catch (e) {
     return eventsApiFailure(e, intent);

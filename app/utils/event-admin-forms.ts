@@ -1,3 +1,4 @@
+import type { ShouldRevalidateFunction } from 'react-router';
 import dayjs from '~/utils/dayjs';
 
 // Form-field parsing shared by the event admin screens (tile race, bingo).
@@ -113,3 +114,17 @@ export const nameMemberMentions = (
     MEMBER_MENTION,
     (_, id: string) => nameByDiscordId[id] ?? `member ${id}`,
   );
+
+/**
+ * React Router 7 skips revalidation after an action that returns 4xx/5xx; Remix v2
+ * reloaded anyway. The admin screens depend on that reload: a rejected save (409
+ * when another staff member moved the board version, or the API refusing an
+ * override) must still pick up fresh loader data, or every retry repeats the
+ * stale request.
+ */
+export const revalidateAfterFailedActions: ShouldRevalidateFunction = ({
+  actionStatus,
+  defaultShouldRevalidate,
+}) =>
+  (actionStatus !== undefined && actionStatus >= 400) ||
+  defaultShouldRevalidate;

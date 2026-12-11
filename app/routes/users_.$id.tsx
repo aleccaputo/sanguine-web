@@ -1,11 +1,13 @@
-import { json, LoaderFunctionArgs, MetaFunction } from '@remix-run/node';
 import {
+  LoaderFunctionArgs,
+  MetaFunction,
   isRouteErrorResponse,
   Link,
   ShouldRevalidateFunction,
   useLoaderData,
   useRouteError,
-} from '@remix-run/react';
+} from 'react-router';
+
 import { Box, Container, Flex, Table, Text } from '@radix-ui/themes';
 import {
   getNicknameMapByDiscordIds,
@@ -315,7 +317,7 @@ export async function loader({ params }: LoaderFunctionArgs) {
     )
   ).flat();
 
-  return json({
+  return {
     user: { ...user, clanPoints: user.clanPoints + skipPointsSpent },
     spendableClanPoints: user.clanPoints,
     skipPointsSpent,
@@ -335,7 +337,7 @@ export async function loader({ params }: LoaderFunctionArgs) {
     pbBossImageByName,
     clogSummaries,
     clogUnlocks,
-  });
+  };
 }
 
 // Tab and account switching only rewrite search params, which the loader ignores — skip the

@@ -6,6 +6,7 @@ import {
   CLEARED_DATE,
   parseEndDate,
   parsePlannedStart,
+  revalidateAfterFailedActions,
   toLocalDateTimeInput,
 } from './event-admin-forms';
 
@@ -129,5 +130,31 @@ describe('parsePlannedStart', () => {
       kind: 'invalid',
     });
     expect(parsePlannedStart('friday at 6', now)).toEqual({ kind: 'invalid' });
+  });
+});
+
+describe('revalidateAfterFailedActions', () => {
+  const args = (
+    actionStatus: number | undefined,
+    defaultShouldRevalidate: boolean,
+  ): Parameters<typeof revalidateAfterFailedActions>[0] => ({
+    currentUrl: new URL('http://localhost/admin/tile-race'),
+    currentParams: {},
+    nextUrl: new URL('http://localhost/admin/tile-race'),
+    nextParams: {},
+    actionStatus,
+    defaultShouldRevalidate,
+  });
+
+  it('reloads after a rejected action, which React Router 7 skips by default', () => {
+    expect(revalidateAfterFailedActions(args(409, false))).toBe(true);
+    expect(revalidateAfterFailedActions(args(400, false))).toBe(true);
+    expect(revalidateAfterFailedActions(args(503, false))).toBe(true);
+  });
+
+  it('otherwise defers to the router', () => {
+    expect(revalidateAfterFailedActions(args(200, true))).toBe(true);
+    expect(revalidateAfterFailedActions(args(undefined, false))).toBe(false);
+    expect(revalidateAfterFailedActions(args(undefined, true))).toBe(true);
   });
 });

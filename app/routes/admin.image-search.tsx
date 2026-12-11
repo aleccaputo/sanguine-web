@@ -1,10 +1,7 @@
-import { json, LoaderFunctionArgs } from '@remix-run/node';
+import { LoaderFunctionArgs } from 'react-router';
 import { requireStaff } from '~/services/auth.server';
 import { searchItems } from '~/services/osrs-wiki-prices-service.server';
-import {
-  ITileImageOption,
-  searchBossImages,
-} from '~/utils/tile-image-catalog';
+import { ITileImageOption, searchBossImages } from '~/utils/tile-image-catalog';
 
 const MAX_RESULTS = 12;
 
@@ -17,17 +14,17 @@ export async function loader({ request }: LoaderFunctionArgs) {
   await requireStaff(request);
   const query = new URL(request.url).searchParams.get('q')?.trim() ?? '';
   if (query.length < 2) {
-    return json({ results: [] as ITileImageOption[] });
+    return { results: [] as ITileImageOption[] };
   }
 
   const bosses = searchBossImages(query, MAX_RESULTS);
   const items = await searchItems(query, MAX_RESULTS - bosses.length).catch(
     () => [],
   );
-  return json({
+  return {
     results: [
       ...bosses,
       ...items.map(item => ({ label: item.name, imageUrl: item.icon })),
     ].slice(0, MAX_RESULTS),
-  });
+  };
 }

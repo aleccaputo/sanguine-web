@@ -1,5 +1,11 @@
-import { json, MetaFunction } from '@remix-run/node';
-import { Link, useLoaderData, useNavigate } from '@remix-run/react';
+import {
+  MetaFunction,
+  Link,
+  useLoaderData,
+  useNavigate,
+  data as routeData,
+} from 'react-router';
+
 import { useState } from 'react';
 import { Box, Container, Flex, Select, Text } from '@radix-ui/themes';
 import { getRsnMemberBridge } from '~/services/member-lookup.server';
@@ -81,10 +87,10 @@ export async function loader() {
   // Temple being unreachable shouldn't take the page down with a 500 — render
   // the header with an empty state instead.
   if (groupClog === null) {
-    return json({
+    return {
       available: false as const,
       templeGroupUrl: TEMPLE_GROUP_URL,
-    });
+    };
   }
 
   // Display names come from Temple's capitalization field (the RSN as it reads
@@ -148,7 +154,7 @@ export async function loader() {
     },
   }));
 
-  return json(
+  return routeData(
     {
       available: true as const,
       templeGroupUrl: TEMPLE_GROUP_URL,

@@ -1,6 +1,12 @@
-import { defer, MetaFunction } from '@remix-run/node';
+import {
+  MetaFunction,
+  Await,
+  Link,
+  useLoaderData,
+  data as routeData,
+} from 'react-router';
 import { Container, Heading, Text, Box, Flex } from '@radix-ui/themes';
-import { Await, Link, useLoaderData } from '@remix-run/react';
+
 import { Suspense, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { OSRSItem } from '~/utils/osrs-item';
@@ -173,7 +179,7 @@ export async function loader() {
     [],
   );
 
-  return defer(
+  return routeData(
     {
       stats: statsPromise,
       activity: activityPromise,

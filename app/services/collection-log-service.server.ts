@@ -1,4 +1,3 @@
-import { fetch } from '@remix-run/web-fetch';
 import { createLogger } from '~/utils/logger.server';
 import { trackOutbound } from '~/utils/outbound.server';
 
