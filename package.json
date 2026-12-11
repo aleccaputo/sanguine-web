@@ -35,7 +35,7 @@
     "compression": "^1.7.4",
     "dayjs": "^1.11.10",
     "execa": "^8.0.1",
-    "express": "^4.19.2",
+    "express": "^4.22.3",
     "fs-extra": "^11.2.0",
     "isbot": "^4.1.0",
     "morgan": "^1.10.0",
@@ -81,5 +81,8 @@
   },
   "engines": {
     "node": ">=18.0.0"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
   }
 }
