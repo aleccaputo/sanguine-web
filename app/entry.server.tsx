@@ -22,10 +22,15 @@ const reportToSentry = Sentry.createSentryHandleError({
 });
 
 // A URL with no matching route (scanner probes, hashed assets from a tab opened
-// before a deploy) reaches here as the router's own 404. The visitor gets a
-// normal 404 page; there is nothing to report.
+// before a deploy) reaches here as the router's own 404, and a POST to a route
+// with no action (bots posting to /) as its own 405. The visitor gets a normal
+// error page; there is nothing to report.
 export const handleError: HandleErrorFunction = (error, args) => {
-  if (isRouteErrorResponse(error) && error.status === 404) return;
+  if (
+    isRouteErrorResponse(error) &&
+    (error.status === 404 || error.status === 405)
+  )
+    return;
   return reportToSentry(error, args);
 };
 
