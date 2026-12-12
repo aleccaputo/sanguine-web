@@ -1,7 +1,12 @@
 import * as Sentry from '@sentry/react-router';
 import { PassThrough } from 'node:stream';
 
-import { type EntryContext, ServerRouter } from 'react-router';
+import {
+  type EntryContext,
+  type HandleErrorFunction,
+  isRouteErrorResponse,
+  ServerRouter,
+} from 'react-router';
 import { createReadableStreamFromReadable } from '@react-router/node';
 import { isbot } from 'isbot';
 import { renderToPipeableStream } from 'react-dom/server';
@@ -12,9 +17,17 @@ Sentry.init({
   tracesSampleRate: 1,
 });
 
-export const handleError = Sentry.createSentryHandleError({
+const reportToSentry = Sentry.createSentryHandleError({
   logErrors: false,
 });
+
+// A URL with no matching route (scanner probes, hashed assets from a tab opened
+// before a deploy) reaches here as the router's own 404. The visitor gets a
+// normal 404 page; there is nothing to report.
+export const handleError: HandleErrorFunction = (error, args) => {
+  if (isRouteErrorResponse(error) && error.status === 404) return;
+  return reportToSentry(error, args);
+};
 
 // Deferred promises still pending after this long are rejected so the stream can
 // close; the render is aborted a second later to flush those rejections.
